@@ -1,0 +1,50 @@
+/* Times each matmul variant, checks it against the naive result, prints CSV. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <time.h>
+#include "matmul.h"
+
+typedef void (*kernel_fn)(int, const float *, const float *, float *);
+
+static double now_sec(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + t.tv_nsec * 1e-9;
+}
+
+static double time_kernel(kernel_fn f, int n, const float *A, const float *B, float *C, int reps) {
+    double best = 1e30;
+    for (int r = 0; r < reps; r++) {
+        double t0 = now_sec();
+        f(n, A, B, C);
+        double dt = now_sec() - t0;
+        if (dt < best) best = dt;
+    }
+    return best;
+}
+
+int main(int argc, char **argv) {
+    int n = argc > 1 ? atoi(argv[1]) : 512;
+    int reps = argc > 2 ? atoi(argv[2]) : 3;
+    float *A = malloc(sizeof(float) * n * n), *B = malloc(sizeof(float) * n * n);
+    float *ref = malloc(sizeof(float) * n * n), *C = malloc(sizeof(float) * n * n);
+    srand(42);
+    for (int i = 0; i < n * n; i++) { A[i] = rand() / (float)RAND_MAX; B[i] = rand() / (float)RAND_MAX; }
+
+    struct { const char *name; kernel_fn f; } k[] = {
+        {"naive", matmul_naive},
+        {"ikj", matmul_ikj},
+    };
+    matmul_naive(n, A, B, ref);
+    double flops = 2.0 * n * n * (double)n;
+    printf("kernel,n,seconds,gflops,max_abs_err\n");
+    for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++) {
+        double s = time_kernel(k[i].f, n, A, B, C, reps);
+        float err = 0;
+        for (int j = 0; j < n * n; j++) { float d = fabsf(C[j] - ref[j]); if (d > err) err = d; }
+        printf("%s,%d,%.6f,%.3f,%.2e\n", k[i].name, n, s, flops / s / 1e9, err);
+    }
+    free(A); free(B); free(ref); free(C);
+    return 0;
+}
