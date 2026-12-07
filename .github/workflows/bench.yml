@@ -1,0 +1,15 @@
+name: bench
+on: [push, pull_request]
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: make CFLAGS="-O2 -Wall -Wextra" bin/bench_matmul
+      - name: Run benchmark
+        run: ./bin/bench_matmul 256 3 | tee results.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: results.csv
