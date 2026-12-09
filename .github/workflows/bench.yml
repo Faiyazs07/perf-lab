@@ -10,7 +10,7 @@ jobs:
       - name: Test
         run: make CFLAGS="-O2 -Wall -Wextra" test
       - name: Test with sanitizers
-        run: make asan
+        run: make asan tsan
       - name: Run benchmark
         run: ./bin/bench_matmul -n 256 -r 3 | tee results.csv
       - uses: actions/upload-artifact@v4
