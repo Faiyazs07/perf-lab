@@ -141,18 +141,21 @@ AVX2 static void micro_6x16(int kc, const float *Ap, const float *Bp, float *C, 
     }
 }
 
-AVX2 void matmul_avx2_packed(int n, const float *A, const float *B, float *C) {
+/* Computes rows [row0, row1) of C, using the matching rows of A and all of B.
+ * Row ranges are independent, which is what the threaded kernel relies on. */
+AVX2 static void packed_rows(int n, const float *A, const float *B, float *C,
+                             int row0, int row1) {
     /* Packed buffers are sized for full blocks, rounded up to whole panels. */
     float *Bp = pl_alloc_floats((size_t)KC * ((NC + NR - 1) / NR * NR));
     float *Ap = pl_alloc_floats((size_t)KC * ((MC + MR - 1) / MR * MR));
-    for (size_t i = 0; i < (size_t)n * n; i++) C[i] = 0.0f;
+    for (size_t i = (size_t)row0 * n; i < (size_t)row1 * n; i++) C[i] = 0.0f;
     for (int jc = 0; jc < n; jc += NC) {
         int nc = min_int(NC, n - jc);
         for (int pc = 0; pc < n; pc += KC) {
             int kc = min_int(KC, n - pc);
             pack_b(n, B, pc, kc, jc, nc, Bp);
-            for (int ic = 0; ic < n; ic += MC) {
-                int mc = min_int(MC, n - ic);
+            for (int ic = row0; ic < row1; ic += MC) {
+                int mc = min_int(MC, row1 - ic);
                 pack_a(n, A, ic, mc, pc, kc, Ap);
                 for (int jr = 0; jr < nc; jr += NR)
                     for (int ir = 0; ir < mc; ir += MR)
@@ -164,4 +167,8 @@ AVX2 void matmul_avx2_packed(int n, const float *A, const float *B, float *C) {
     }
     free(Ap);
     free(Bp);
+}
+
+void matmul_avx2_packed(int n, const float *A, const float *B, float *C) {
+    packed_rows(n, A, B, C, 0, n);
 }
