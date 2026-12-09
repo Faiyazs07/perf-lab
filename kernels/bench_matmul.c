@@ -4,6 +4,7 @@
 #include <math.h>
 #include <time.h>
 #include "matmul.h"
+#include "alloc.h"
 
 typedef void (*kernel_fn)(int, const float *, const float *, float *);
 
@@ -27,8 +28,9 @@ static double time_kernel(kernel_fn f, int n, const float *A, const float *B, fl
 int main(int argc, char **argv) {
     int n = argc > 1 ? atoi(argv[1]) : 512;
     int reps = argc > 2 ? atoi(argv[2]) : 3;
-    float *A = malloc(sizeof(float) * n * n), *B = malloc(sizeof(float) * n * n);
-    float *ref = malloc(sizeof(float) * n * n), *C = malloc(sizeof(float) * n * n);
+    size_t nn = (size_t)n * n;
+    float *A = pl_alloc_floats(nn), *B = pl_alloc_floats(nn);
+    float *ref = pl_alloc_floats(nn), *C = pl_alloc_floats(nn);
     srand(42);
     for (int i = 0; i < n * n; i++) { A[i] = rand() / (float)RAND_MAX; B[i] = rand() / (float)RAND_MAX; }
 
