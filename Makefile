@@ -14,7 +14,7 @@ bin/test_matmul: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
 	$(CC) $(CFLAGS) -Ikernels -o $@ tests/test_matmul.c $(KERNEL_SRC) -lm
 
 bench: bin/bench_matmul
-	./bin/bench_matmul $(N)
+	./bin/bench_matmul -n $(N)
 
 test: bin/test_matmul
 	./bin/test_matmul
