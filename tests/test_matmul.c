@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "matmul.h"
+#include "alloc.h"
 
 typedef void (*kernel_fn)(int, const float *, const float *, float *);
 
@@ -20,9 +21,9 @@ static void reference(int n, const float *A, const float *B, double *C) {
 /* Each output is a dot product of n terms in [-1, 1]; float accumulation error
  * grows roughly with n, so the tolerance scales with n. */
 static int check(const char *name, kernel_fn f, int n) {
-    float *A = malloc(sizeof(float) * n * n), *B = malloc(sizeof(float) * n * n);
-    float *C = malloc(sizeof(float) * n * n);
-    double *R = malloc(sizeof(double) * n * n);
+    size_t nn = (size_t)n * n;
+    float *A = pl_alloc_floats(nn), *B = pl_alloc_floats(nn), *C = pl_alloc_floats(nn);
+    double *R = pl_alloc(nn * sizeof(double));
     for (int i = 0; i < n * n; i++) {
         A[i] = 2.0f * rand() / (float)RAND_MAX - 1.0f;
         B[i] = 2.0f * rand() / (float)RAND_MAX - 1.0f;
