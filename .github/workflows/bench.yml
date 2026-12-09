@@ -12,7 +12,7 @@ jobs:
       - name: Test with sanitizers
         run: make asan
       - name: Run benchmark
-        run: ./bin/bench_matmul 256 3 | tee results.csv
+        run: ./bin/bench_matmul -n 256 -r 3 | tee results.csv
       - uses: actions/upload-artifact@v4
         with:
           name: bench-results

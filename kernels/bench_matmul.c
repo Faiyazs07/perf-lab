@@ -66,12 +66,54 @@ static void print_machine_info(void) {
 #endif
 }
 
+static void usage(const char *prog) {
+    fprintf(stderr,
+            "usage: %s [-n size] [-r reps] [-k kernel[,kernel...]]\n"
+            "  -n  matrix size, 1..16384 (default 512)\n"
+            "  -r  timed repetitions per kernel (default 3)\n"
+            "  -k  comma-separated kernels to run (default: all)\n"
+            "kernels:", prog);
+    for (const matmul_kernel *k = matmul_kernels; k->name; k++) fprintf(stderr, " %s", k->name);
+    fprintf(stderr, "\n");
+}
+
+/* True if name appears as a whole entry in the comma-separated list. */
+static int in_list(const char *list, const char *name) {
+    size_t len = strlen(name);
+    for (const char *p = list; *p;) {
+        size_t seg = strcspn(p, ",");
+        if (seg == len && strncmp(p, name, len) == 0) return 1;
+        p += seg + (p[seg] == ',');
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
-    int n = argc > 1 ? atoi(argv[1]) : 512;
-    int reps = argc > 2 ? atoi(argv[2]) : 3;
-    if (n < 1 || n > 16384 || reps < 1) {
-        fprintf(stderr, "usage: %s [n (1..16384)] [reps (>=1)]\n", argv[0]);
-        return 2;
+    int n = 512, reps = 3, opt;
+    const char *only = NULL;
+    while ((opt = getopt(argc, argv, "n:r:k:h")) != -1) {
+        switch (opt) {
+        case 'n': n = atoi(optarg); break;
+        case 'r': reps = atoi(optarg); break;
+        case 'k': only = optarg; break;
+        default: usage(argv[0]); return opt == 'h' ? 0 : 2;
+        }
+    }
+    if (optind != argc || n < 1 || n > 16384 || reps < 1) { usage(argv[0]); return 2; }
+    if (only) {
+        /* Every requested name must exist, so a typo is not silently skipped. */
+        for (const char *p = only; *p;) {
+            size_t seg = strcspn(p, ",");
+            int found = 0;
+            for (const matmul_kernel *k = matmul_kernels; k->name; k++)
+                if (strlen(k->name) == seg && strncmp(p, k->name, seg) == 0) found = 1;
+            if (!found) {
+                fprintf(stderr, "unknown kernel '%.*s'\n", (int)seg, p);
+                usage(argv[0]);
+                return 2;
+            }
+            p += seg + (p[seg] == ',');
+        }
     }
     size_t nn = (size_t)n * n;
     float *A = pl_alloc_floats(nn), *B = pl_alloc_floats(nn);
@@ -88,6 +130,7 @@ int main(int argc, char **argv) {
     print_machine_info();
     printf("kernel,n,reps,best_s,median_s,gflops,max_abs_err\n");
     for (const matmul_kernel *k = matmul_kernels; k->name; k++) {
+        if (only && !in_list(only, k->name)) continue;
         timing tm = time_kernel(k->fn, n, A, B, C, reps);
         float err = 0;
         for (int j = 0; j < n * n; j++) { float d = fabsf(C[j] - ref[j]); if (d > err) err = d; }
