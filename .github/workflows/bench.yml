@@ -9,6 +9,8 @@ jobs:
         run: make CFLAGS="-O2 -Wall -Wextra" bin/bench_matmul bin/test_matmul
       - name: Test
         run: ./bin/test_matmul
+      - name: Test with sanitizers
+        run: make asan
       - name: Run benchmark
         run: ./bin/bench_matmul 256 3 | tee results.csv
       - uses: actions/upload-artifact@v4
