@@ -121,7 +121,10 @@ int main(int argc, char **argv) {
     srand(42);
     for (int i = 0; i < n * n; i++) { A[i] = rand() / (float)RAND_MAX; B[i] = rand() / (float)RAND_MAX; }
 
-    matmul_naive(n, A, B, ref);
+    /* Reference result. ikj is used rather than naive because naive takes
+     * seconds at n >= 1024 (column-stride reads of B); ikj is itself checked
+     * against a double-precision reference by tests/test_matmul.c. */
+    matmul_ikj(n, A, B, ref);
     double flops = 2.0 * n * n * (double)n;
     /* Inputs are in [0, 1], so each output is about n/4 and float rounding error
      * grows with both the magnitude and the length of the sum: scale by n*n. */

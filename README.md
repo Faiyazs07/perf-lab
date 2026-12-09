@@ -25,7 +25,7 @@ make bench N=1024   # bigger size
 ./bin/bench_matmul -n 1024 -r 5 -k ikj   # one kernel, five timed runs
 ```
 
-Output is CSV: kernel, size, repetitions, best and median time, GFLOPS (from the best time), and the max error against the naive result. The run exits non-zero if any kernel is wrong.
+Output is CSV: kernel, size, repetitions, best and median time, GFLOPS (from the best time), and the max error against the reference (`ikj`) result. The run exits non-zero if any kernel is wrong.
 
 ## Roadmap
 
