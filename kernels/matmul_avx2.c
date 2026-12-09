@@ -61,11 +61,13 @@ AVX2 void matmul_avx2_blocked(int n, const float *A, const float *B, float *C) {
  * on a full 6 x 16 tile; only the write-back to C is clipped.
  *
  * Loop sizes: a KC x NC block of packed B is reused by every A panel, and an
- * MC x KC block of packed A is reused by every B panel. */
+ * MC x KC block of packed A is reused by every B panel. Defaults were picked
+ * with scripts/tile_sweep.py on the dev container (48 KiB L1d and 2 MiB L2
+ * per core): MC=48 beat MC=96 by 10-15% in four of four runs at KC=256. */
 #define MR 6
 #define NR 16
 #ifndef MC
-#define MC 96
+#define MC 48
 #endif
 #ifndef KC
 #define KC 256
