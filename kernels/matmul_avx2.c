@@ -46,3 +46,120 @@ AVX2 void matmul_avx2_blocked(int n, const float *A, const float *B, float *C) {
         }
     }
 }
+
+/* ---- Packed, register-blocked kernel (GotoBLAS/BLIS structure) ----------
+ *
+ * The 8-wide kernel above loads and stores C on every k, so it is limited by
+ * load/store traffic rather than FMA throughput. Here a 6 x 16 block of C is
+ * held in 12 ymm registers for the whole k loop: each step loads 16 floats of
+ * B (2 registers), broadcasts 6 values of A, and issues 12 FMAs.
+ *
+ * To make those loads contiguous, A and B are first copied ("packed"):
+ *   B[kc x nc] -> panels of 16 columns, stored k-major: Bp[panel][k][16]
+ *   A[mc x kc] -> panels of 6 rows,     stored k-major: Ap[panel][k][6]
+ * Panels at the matrix edge are zero-padded, so the micro-kernel always runs
+ * on a full 6 x 16 tile; only the write-back to C is clipped.
+ *
+ * Loop sizes: a KC x NC block of packed B is reused by every A panel, and an
+ * MC x KC block of packed A is reused by every B panel. */
+#define MR 6
+#define NR 16
+#ifndef MC
+#define MC 96
+#endif
+#ifndef KC
+#define KC 256
+#endif
+#ifndef NC
+#define NC 1024
+#endif
+
+#include "alloc.h"
+
+static void pack_b(int n, const float *B, int k0, int kc, int j0, int nc, float *Bp) {
+    for (int jp = 0; jp < nc; jp += NR) {
+        int w = min_int(NR, nc - jp);
+        for (int k = 0; k < kc; k++) {
+            const float *src = B + (size_t)(k0 + k) * n + j0 + jp;
+            int j = 0;
+            for (; j < w; j++) *Bp++ = src[j];
+            for (; j < NR; j++) *Bp++ = 0.0f;
+        }
+    }
+}
+
+static void pack_a(int n, const float *A, int i0, int mc, int k0, int kc, float *Ap) {
+    for (int ip = 0; ip < mc; ip += MR) {
+        int h = min_int(MR, mc - ip);
+        for (int k = 0; k < kc; k++) {
+            int r = 0;
+            for (; r < h; r++) *Ap++ = A[(size_t)(i0 + ip + r) * n + k0 + k];
+            for (; r < MR; r++) *Ap++ = 0.0f;
+        }
+    }
+}
+
+/* C[0..h)[0..w) += Ap (6 x kc) * Bp (kc x 16). ldc is C's row stride. */
+AVX2 static void micro_6x16(int kc, const float *Ap, const float *Bp, float *C, int ldc,
+                            int h, int w) {
+    __m256 c00 = _mm256_setzero_ps(), c01 = _mm256_setzero_ps();
+    __m256 c10 = _mm256_setzero_ps(), c11 = _mm256_setzero_ps();
+    __m256 c20 = _mm256_setzero_ps(), c21 = _mm256_setzero_ps();
+    __m256 c30 = _mm256_setzero_ps(), c31 = _mm256_setzero_ps();
+    __m256 c40 = _mm256_setzero_ps(), c41 = _mm256_setzero_ps();
+    __m256 c50 = _mm256_setzero_ps(), c51 = _mm256_setzero_ps();
+    for (int k = 0; k < kc; k++) {
+        __m256 b0 = _mm256_load_ps(Bp), b1 = _mm256_load_ps(Bp + 8);
+        __m256 a;
+        a = _mm256_broadcast_ss(Ap + 0); c00 = _mm256_fmadd_ps(a, b0, c00); c01 = _mm256_fmadd_ps(a, b1, c01);
+        a = _mm256_broadcast_ss(Ap + 1); c10 = _mm256_fmadd_ps(a, b0, c10); c11 = _mm256_fmadd_ps(a, b1, c11);
+        a = _mm256_broadcast_ss(Ap + 2); c20 = _mm256_fmadd_ps(a, b0, c20); c21 = _mm256_fmadd_ps(a, b1, c21);
+        a = _mm256_broadcast_ss(Ap + 3); c30 = _mm256_fmadd_ps(a, b0, c30); c31 = _mm256_fmadd_ps(a, b1, c31);
+        a = _mm256_broadcast_ss(Ap + 4); c40 = _mm256_fmadd_ps(a, b0, c40); c41 = _mm256_fmadd_ps(a, b1, c41);
+        a = _mm256_broadcast_ss(Ap + 5); c50 = _mm256_fmadd_ps(a, b0, c50); c51 = _mm256_fmadd_ps(a, b1, c51);
+        Ap += MR;
+        Bp += NR;
+    }
+    __m256 acc[MR][2] = {{c00, c01}, {c10, c11}, {c20, c21}, {c30, c31}, {c40, c41}, {c50, c51}};
+    if (h == MR && w == NR) {
+        for (int r = 0; r < MR; r++) {
+            float *c = C + (size_t)r * ldc;
+            _mm256_storeu_ps(c, _mm256_add_ps(_mm256_loadu_ps(c), acc[r][0]));
+            _mm256_storeu_ps(c + 8, _mm256_add_ps(_mm256_loadu_ps(c + 8), acc[r][1]));
+        }
+    } else {
+        /* Edge tile: spill to a buffer and add only the valid part. */
+        float tmp[MR][NR] __attribute__((aligned(32)));
+        for (int r = 0; r < MR; r++) {
+            _mm256_store_ps(tmp[r], acc[r][0]);
+            _mm256_store_ps(tmp[r] + 8, acc[r][1]);
+        }
+        for (int r = 0; r < h; r++)
+            for (int j = 0; j < w; j++) C[(size_t)r * ldc + j] += tmp[r][j];
+    }
+}
+
+AVX2 void matmul_avx2_packed(int n, const float *A, const float *B, float *C) {
+    /* Packed buffers are sized for full blocks, rounded up to whole panels. */
+    float *Bp = pl_alloc_floats((size_t)KC * ((NC + NR - 1) / NR * NR));
+    float *Ap = pl_alloc_floats((size_t)KC * ((MC + MR - 1) / MR * MR));
+    for (size_t i = 0; i < (size_t)n * n; i++) C[i] = 0.0f;
+    for (int jc = 0; jc < n; jc += NC) {
+        int nc = min_int(NC, n - jc);
+        for (int pc = 0; pc < n; pc += KC) {
+            int kc = min_int(KC, n - pc);
+            pack_b(n, B, pc, kc, jc, nc, Bp);
+            for (int ic = 0; ic < n; ic += MC) {
+                int mc = min_int(MC, n - ic);
+                pack_a(n, A, ic, mc, pc, kc, Ap);
+                for (int jr = 0; jr < nc; jr += NR)
+                    for (int ir = 0; ir < mc; ir += MR)
+                        micro_6x16(kc, Ap + (size_t)ir * kc, Bp + (size_t)jr * kc,
+                                   C + (size_t)(ic + ir) * n + jc + jr, n,
+                                   min_int(MR, mc - ir), min_int(NR, nc - jr));
+            }
+        }
+    }
+    free(Ap);
+    free(Bp);
+}
