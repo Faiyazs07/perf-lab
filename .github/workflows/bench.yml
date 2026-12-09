@@ -6,7 +6,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: make CFLAGS="-O2 -Wall -Wextra" bin/bench_matmul
+        run: make CFLAGS="-O2 -Wall -Wextra" bin/bench_matmul bin/test_matmul
+      - name: Test
+        run: ./bin/test_matmul
       - name: Run benchmark
         run: ./bin/bench_matmul 256 3 | tee results.csv
       - uses: actions/upload-artifact@v4
