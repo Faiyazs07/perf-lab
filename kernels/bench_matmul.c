@@ -7,6 +7,9 @@
 #include <unistd.h>
 #include "matmul.h"
 #include "alloc.h"
+#ifdef PL_HAVE_BLAS
+#include <cblas.h>
+#endif
 
 static double now_sec(void) {
     struct timespec t;
@@ -63,6 +66,10 @@ static void print_machine_info(void) {
 #endif
 #ifdef PL_CFLAGS
     printf("# cflags: %s\n", PL_CFLAGS);
+#endif
+#ifdef PL_HAVE_BLAS
+    /* OpenBLAS picks a kernel per CPU at run time; record which one. */
+    printf("# openblas: %s (core %s)\n", openblas_get_config(), openblas_get_corename());
 #endif
 }
 
