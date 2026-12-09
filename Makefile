@@ -19,7 +19,16 @@ bench: bin/bench_matmul
 test: bin/test_matmul
 	./bin/test_matmul
 
+# AddressSanitizer + UBSan build of the tests: catches out-of-bounds edge handling.
+bin/test_matmul_asan: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
+	mkdir -p bin
+	$(CC) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -march=native -Wall -Wextra \
+		-Ikernels -o $@ tests/test_matmul.c $(KERNEL_SRC) -lm
+
+asan: bin/test_matmul_asan
+	./bin/test_matmul_asan
+
 clean:
 	rm -rf bin
 
-.PHONY: bench test clean
+.PHONY: bench test asan clean
