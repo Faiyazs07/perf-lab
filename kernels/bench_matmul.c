@@ -8,8 +8,6 @@
 #include "matmul.h"
 #include "alloc.h"
 
-typedef void (*kernel_fn)(int, const float *, const float *, float *);
-
 static double now_sec(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -24,7 +22,7 @@ static int cmp_double(const void *a, const void *b) {
 }
 
 /* Best is the least-disturbed run; median shows how noisy the machine was. */
-static timing time_kernel(kernel_fn f, int n, const float *A, const float *B, float *C, int reps) {
+static timing time_kernel(matmul_fn f, int n, const float *A, const float *B, float *C, int reps) {
     double *t = malloc(sizeof(double) * reps);
     f(n, A, B, C); /* warm-up: faults in pages and fills caches before timing */
     for (int r = 0; r < reps; r++) {
@@ -81,10 +79,6 @@ int main(int argc, char **argv) {
     srand(42);
     for (int i = 0; i < n * n; i++) { A[i] = rand() / (float)RAND_MAX; B[i] = rand() / (float)RAND_MAX; }
 
-    struct { const char *name; kernel_fn f; } k[] = {
-        {"naive", matmul_naive},
-        {"ikj", matmul_ikj},
-    };
     matmul_naive(n, A, B, ref);
     double flops = 2.0 * n * n * (double)n;
     /* Inputs are in [0, 1], so each output is about n/4 and float rounding error
@@ -93,14 +87,14 @@ int main(int argc, char **argv) {
     int bad = 0;
     print_machine_info();
     printf("kernel,n,reps,best_s,median_s,gflops,max_abs_err\n");
-    for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++) {
-        timing tm = time_kernel(k[i].f, n, A, B, C, reps);
+    for (const matmul_kernel *k = matmul_kernels; k->name; k++) {
+        timing tm = time_kernel(k->fn, n, A, B, C, reps);
         float err = 0;
         for (int j = 0; j < n * n; j++) { float d = fabsf(C[j] - ref[j]); if (d > err) err = d; }
-        printf("%s,%d,%d,%.6f,%.6f,%.3f,%.2e\n", k[i].name, n, reps, tm.best, tm.median,
+        printf("%s,%d,%d,%.6f,%.6f,%.3f,%.2e\n", k->name, n, reps, tm.best, tm.median,
                flops / tm.best / 1e9, err);
         if (!(err <= tol)) {
-            fprintf(stderr, "%s: max error %.2e exceeds %.2e\n", k[i].name, err, tol);
+            fprintf(stderr, "%s: max error %.2e exceeds %.2e\n", k->name, err, tol);
             bad = 1;
         }
     }
