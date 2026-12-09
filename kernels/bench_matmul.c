@@ -14,16 +14,26 @@ static double now_sec(void) {
     return t.tv_sec + t.tv_nsec * 1e-9;
 }
 
-static double time_kernel(kernel_fn f, int n, const float *A, const float *B, float *C, int reps) {
-    double best = 1e30;
+typedef struct { double best, median; } timing;
+
+static int cmp_double(const void *a, const void *b) {
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x > y) - (x < y);
+}
+
+/* Best is the least-disturbed run; median shows how noisy the machine was. */
+static timing time_kernel(kernel_fn f, int n, const float *A, const float *B, float *C, int reps) {
+    double *t = malloc(sizeof(double) * reps);
     f(n, A, B, C); /* warm-up: faults in pages and fills caches before timing */
     for (int r = 0; r < reps; r++) {
         double t0 = now_sec();
         f(n, A, B, C);
-        double dt = now_sec() - t0;
-        if (dt < best) best = dt;
+        t[r] = now_sec() - t0;
     }
-    return best;
+    qsort(t, reps, sizeof(double), cmp_double);
+    timing out = {t[0], reps % 2 ? t[reps / 2] : 0.5 * (t[reps / 2 - 1] + t[reps / 2])};
+    free(t);
+    return out;
 }
 
 int main(int argc, char **argv) {
@@ -49,12 +59,13 @@ int main(int argc, char **argv) {
      * grows with both the magnitude and the length of the sum: scale by n*n. */
     float tol = 1e-6f * n * n + 1e-6f;
     int bad = 0;
-    printf("kernel,n,seconds,gflops,max_abs_err\n");
+    printf("kernel,n,reps,best_s,median_s,gflops,max_abs_err\n");
     for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++) {
-        double s = time_kernel(k[i].f, n, A, B, C, reps);
+        timing tm = time_kernel(k[i].f, n, A, B, C, reps);
         float err = 0;
         for (int j = 0; j < n * n; j++) { float d = fabsf(C[j] - ref[j]); if (d > err) err = d; }
-        printf("%s,%d,%.6f,%.3f,%.2e\n", k[i].name, n, s, flops / s / 1e9, err);
+        printf("%s,%d,%d,%.6f,%.6f,%.3f,%.2e\n", k[i].name, n, reps, tm.best, tm.median,
+               flops / tm.best / 1e9, err);
         if (!(err <= tol)) {
             fprintf(stderr, "%s: max error %.2e exceeds %.2e\n", k[i].name, err, tol);
             bad = 1;
