@@ -30,6 +30,14 @@ bin/test_matmul_small_tiles: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
 	mkdir -p bin
 	$(CC) $(CFLAGS) $(DEFS) $(SMALL_TILES) -Ikernels -o $@ tests/test_matmul.c $(KERNEL_SRC) $(LIBS)
 
+bin/peak: kernels/peak.c
+	mkdir -p bin
+	$(CC) $(CFLAGS) -o $@ kernels/peak.c -lpthread
+
+# Compute ceiling for the roofline: peak FMA throughput, 1 core and all cores.
+peak: bin/peak
+	./bin/peak
+
 bench: bin/bench_matmul
 	./bin/bench_matmul -n $(N)
 
@@ -58,4 +66,4 @@ tsan: bin/test_matmul_tsan
 clean:
 	rm -rf bin
 
-.PHONY: bench test asan tsan clean
+.PHONY: bench peak test asan tsan clean
