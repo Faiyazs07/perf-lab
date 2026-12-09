@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <math.h>
 #include <time.h>
+#include <string.h>
+#include <unistd.h>
 #include "matmul.h"
 #include "alloc.h"
 
@@ -36,6 +38,36 @@ static timing time_kernel(kernel_fn f, int n, const float *A, const float *B, fl
     return out;
 }
 
+/* Writes '#' comment lines describing the machine and build, so a CSV file
+ * always says where its numbers came from. Readers skip lines starting '#'. */
+static void print_machine_info(void) {
+    char model[256] = "unknown";
+    FILE *f = fopen("/proc/cpuinfo", "r");
+    if (f) {
+        char line[512];
+        while (fgets(line, sizeof line, f)) {
+            if (strncmp(line, "model name", 10) == 0) {
+                char *v = strchr(line, ':');
+                if (v) {
+                    v += 1 + (v[1] == ' ');
+                    v[strcspn(v, "\n")] = 0;
+                    snprintf(model, sizeof model, "%s", v);
+                }
+                break;
+            }
+        }
+        fclose(f);
+    }
+    printf("# cpu: %s\n", model);
+    printf("# online_cpus: %ld\n", sysconf(_SC_NPROCESSORS_ONLN));
+#ifdef __VERSION__
+    printf("# compiler: %s\n", __VERSION__);
+#endif
+#ifdef PL_CFLAGS
+    printf("# cflags: %s\n", PL_CFLAGS);
+#endif
+}
+
 int main(int argc, char **argv) {
     int n = argc > 1 ? atoi(argv[1]) : 512;
     int reps = argc > 2 ? atoi(argv[2]) : 3;
@@ -59,6 +91,7 @@ int main(int argc, char **argv) {
      * grows with both the magnitude and the length of the sum: scale by n*n. */
     float tol = 1e-6f * n * n + 1e-6f;
     int bad = 0;
+    print_machine_info();
     printf("kernel,n,reps,best_s,median_s,gflops,max_abs_err\n");
     for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++) {
         timing tm = time_kernel(k[i].f, n, A, B, C, reps);
