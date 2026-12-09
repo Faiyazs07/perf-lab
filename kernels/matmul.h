@@ -12,6 +12,12 @@ void matmul_blocked(int n, const float *A, const float *B, float *C);
 int matmul_avx2_available(void);
 void matmul_avx2_blocked(int n, const float *A, const float *B, float *C);
 void matmul_avx2_packed(int n, const float *A, const float *B, float *C);
+void matmul_avx2_packed_mt(int n, const float *A, const float *B, float *C);
+
+/* kernels/threads.c: thread count for the *_mt kernels. Set explicitly, else
+ * the PL_THREADS environment variable, else the number of online CPUs. */
+void matmul_set_threads(int t);
+int matmul_threads(void);
 
 /* Every kernel the tests and benchmark should cover, terminated by {0}.
  * available is NULL for portable kernels; otherwise it reports whether this

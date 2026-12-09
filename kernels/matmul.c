@@ -52,5 +52,6 @@ const matmul_kernel matmul_kernels[] = {
     {"blocked", matmul_blocked, 0},
     {"avx2_blocked", matmul_avx2_blocked, matmul_avx2_available},
     {"avx2_packed", matmul_avx2_packed, matmul_avx2_available},
+    {"avx2_packed_mt", matmul_avx2_packed_mt, matmul_avx2_available},
     {0, 0, 0},
 };

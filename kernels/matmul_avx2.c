@@ -172,3 +172,45 @@ AVX2 static void packed_rows(int n, const float *A, const float *B, float *C,
 void matmul_avx2_packed(int n, const float *A, const float *B, float *C) {
     packed_rows(n, A, B, C, 0, n);
 }
+
+/* ---- Multithreaded packed kernel (POSIX threads) -------------------------
+ *
+ * C is split into contiguous row ranges, one per thread, each a multiple of
+ * MR so no micro-tile straddles two threads. Ranges are disjoint, so threads
+ * never write the same cache line except possibly at a range boundary, and
+ * need no locks. Each thread packs its own copy of B: that duplicates O(n^2)
+ * work per thread against O(n^3 / threads) compute, which is small for the
+ * sizes measured here, and avoids a barrier between packing and compute. */
+#include <pthread.h>
+
+typedef struct {
+    int n, row0, row1;
+    const float *A, *B;
+    float *C;
+} rows_job;
+
+static void *rows_worker(void *arg) {
+    rows_job *j = arg;
+    packed_rows(j->n, j->A, j->B, j->C, j->row0, j->row1);
+    return NULL;
+}
+
+void matmul_avx2_packed_mt(int n, const float *A, const float *B, float *C) {
+    int t = matmul_threads();
+    int panels = (n + MR - 1) / MR;
+    if (t > panels) t = panels;
+    if (t <= 1) { packed_rows(n, A, B, C, 0, n); return; }
+
+    pthread_t tid[t];
+    rows_job job[t];
+    for (int i = 0; i < t; i++) {
+        /* Spread panels evenly; the first (panels % t) threads get one extra. */
+        int p0 = i * (panels / t) + min_int(i, panels % t);
+        int p1 = p0 + panels / t + (i < panels % t);
+        job[i] = (rows_job){n, p0 * MR, min_int(p1 * MR, n), A, B, C};
+    }
+    /* Thread 0's share runs on the calling thread. */
+    for (int i = 1; i < t; i++) pthread_create(&tid[i], NULL, rows_worker, &job[i]);
+    rows_worker(&job[0]);
+    for (int i = 1; i < t; i++) pthread_join(tid[i], NULL);
+}
