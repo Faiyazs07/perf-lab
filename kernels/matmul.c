@@ -1,5 +1,6 @@
 /* Single-precision matmul kernels: C = A * B (n x n, row-major). */
 #include "matmul.h"
+#include "tiles.h"
 
 void matmul_naive(int n, const float *A, const float *B, float *C) {
     for (int i = 0; i < n; i++)
@@ -21,18 +22,6 @@ void matmul_ikj(int n, const float *A, const float *B, float *C) {
                 C[i * n + j] += a * B[k * n + j];
         }
 }
-
-#ifndef BLOCK_I
-#define BLOCK_I 64
-#endif
-#ifndef BLOCK_K
-#define BLOCK_K 128
-#endif
-#ifndef BLOCK_J
-#define BLOCK_J 256
-#endif
-
-static inline int min_int(int a, int b) { return a < b ? a : b; }
 
 /* Cache-blocked i-k-j. For large n a full row of B no longer stays in cache
  * between uses; working on BLOCK_K x BLOCK_J tiles of B keeps a tile resident
