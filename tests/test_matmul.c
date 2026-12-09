@@ -1,5 +1,6 @@
 /* Checks every matmul kernel against a double-precision reference.
- * Sizes include 1, primes and non-powers of two so edge handling is exercised. */
+ * Sizes include 1, primes and non-powers of two so edge handling is exercised,
+ * and go past 256 so every tile dimension of the blocked kernel has a remainder. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -40,7 +41,7 @@ static int check(const char *name, matmul_fn f, int n) {
 }
 
 int main(void) {
-    int sizes[] = {1, 2, 3, 7, 16, 33, 64, 127, 200};
+    int sizes[] = {1, 2, 3, 7, 16, 33, 64, 127, 200, 257, 300};
     int failed = 0;
     srand(1);
     for (const matmul_kernel *k = matmul_kernels; k->name; k++)
