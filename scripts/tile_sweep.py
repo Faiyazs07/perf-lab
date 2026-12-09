@@ -19,7 +19,8 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SOURCES = ["kernels/bench_matmul.c", "kernels/matmul.c", "kernels/matmul_avx2.c"]
+SOURCES = ["kernels/bench_matmul.c", "kernels/matmul.c", "kernels/matmul_avx2.c",
+           "kernels/threads.c"]
 
 DEFAULT_GRID = {
     "blocked": {"BLOCK_I": [32, 64, 128], "BLOCK_K": [64, 128, 256], "BLOCK_J": [128, 256, 512]},
@@ -40,7 +41,7 @@ def build(defs: dict[str, int], cc: str, cflags: list[str]) -> Path:
     out = REPO / "bin" / "tiles" / f"bench_{tag}"
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = [cc, *cflags, *(f"-D{k}={v}" for k, v in defs.items()),
-           "-o", str(out), *SOURCES, "-lm"]
+           "-o", str(out), *SOURCES, "-lm", "-lpthread"]
     subprocess.run(cmd, cwd=REPO, check=True)
     return out
 
