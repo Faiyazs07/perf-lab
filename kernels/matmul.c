@@ -61,5 +61,6 @@ const matmul_kernel matmul_kernels[] = {
     {"naive", matmul_naive, 0},
     {"ikj", matmul_ikj, 0},
     {"blocked", matmul_blocked, 0},
+    {"avx2_blocked", matmul_avx2_blocked, matmul_avx2_available},
     {0, 0, 0},
 };

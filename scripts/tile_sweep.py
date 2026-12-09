@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SOURCES = ["kernels/bench_matmul.c", "kernels/matmul.c"]
+SOURCES = ["kernels/bench_matmul.c", "kernels/matmul.c", "kernels/matmul_avx2.c"]
 
 
 def build(bi: int, bk: int, bj: int, cc: str, cflags: list[str]) -> Path:
