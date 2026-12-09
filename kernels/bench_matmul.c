@@ -134,6 +134,10 @@ int main(int argc, char **argv) {
     printf("kernel,n,reps,best_s,median_s,gflops,max_abs_err\n");
     for (const matmul_kernel *k = matmul_kernels; k->name; k++) {
         if (only && !in_list(only, k->name)) continue;
+        if (!matmul_kernel_available(k)) {
+            fprintf(stderr, "skipping %s: not supported on this CPU\n", k->name);
+            continue;
+        }
         timing tm = time_kernel(k->fn, n, A, B, C, reps);
         float err = 0;
         for (int j = 0; j < n * n; j++) { float d = fabsf(C[j] - ref[j]); if (d > err) err = d; }
