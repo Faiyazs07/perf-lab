@@ -36,7 +36,16 @@ bin/test_matmul_asan: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
 asan: bin/test_matmul_asan
 	./bin/test_matmul_asan
 
+# ThreadSanitizer build: checks the *_mt kernels for data races.
+bin/test_matmul_tsan: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
+	mkdir -p bin
+	$(CC) -O1 -g -fsanitize=thread -march=native -Wall -Wextra $(SMALL_TILES) \
+		-Ikernels -o $@ tests/test_matmul.c $(KERNEL_SRC) -lm -lpthread
+
+tsan: bin/test_matmul_tsan
+	PL_THREADS=3 ./bin/test_matmul_tsan
+
 clean:
 	rm -rf bin
 
-.PHONY: bench test asan clean
+.PHONY: bench test asan tsan clean
