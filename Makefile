@@ -7,7 +7,7 @@ KERNEL_HDR = kernels/matmul.h kernels/alloc.h
 
 bin/bench_matmul: kernels/bench_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
 	mkdir -p bin
-	$(CC) $(CFLAGS) -o $@ kernels/bench_matmul.c $(KERNEL_SRC) -lm
+	$(CC) $(CFLAGS) -DPL_CFLAGS='"$(CFLAGS)"' -o $@ kernels/bench_matmul.c $(KERNEL_SRC) -lm
 
 bin/test_matmul: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
 	mkdir -p bin
