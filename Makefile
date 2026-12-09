@@ -46,6 +46,23 @@ bin/stream: kernels/stream.c kernels/alloc.h
 stream: bin/stream
 	./bin/stream
 
+# Measures ceilings and kernels, then draws 1-thread and all-thread rooflines
+# into results/. RN is the matrix size used for the kernel points.
+RN ?= 1024
+comma := ,
+ST_KERNELS = naive,ikj,blocked,avx2_blocked,avx2_packed$(if $(filter 1,$(BLAS)),$(comma)openblas)
+MT_KERNELS = avx2_packed_mt$(if $(filter 1,$(BLAS)),$(comma)openblas_mt)
+roofline: bin/peak bin/stream bin/bench_matmul
+	mkdir -p results
+	./bin/peak > results/peak.csv
+	./bin/stream > results/stream.csv
+	./bin/bench_matmul -n $(RN) -r 5 -t 1 -k $(ST_KERNELS) > results/bench_1t.csv
+	./bin/bench_matmul -n $(RN) -r 5 -k $(MT_KERNELS) > results/bench_mt.csv
+	python3 scripts/roofline.py --peak results/peak.csv --stream results/stream.csv \
+		--bench results/bench_1t.csv --threads 1 -o results/roofline_1t.svg
+	python3 scripts/roofline.py --peak results/peak.csv --stream results/stream.csv \
+		--bench results/bench_mt.csv --threads all -o results/roofline_mt.svg
+
 bench: bin/bench_matmul
 	./bin/bench_matmul -n $(N)
 
@@ -74,4 +91,4 @@ tsan: bin/test_matmul_tsan
 clean:
 	rm -rf bin
 
-.PHONY: bench peak stream test asan tsan clean
+.PHONY: bench peak stream roofline test asan tsan clean
