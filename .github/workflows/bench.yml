@@ -6,9 +6,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build
-        run: make CFLAGS="-O2 -Wall -Wextra" bin/bench_matmul bin/test_matmul
+        run: make CFLAGS="-O2 -Wall -Wextra" bin/bench_matmul
       - name: Test
-        run: ./bin/test_matmul
+        run: make CFLAGS="-O2 -Wall -Wextra" test
       - name: Test with sanitizers
         run: make asan
       - name: Run benchmark
