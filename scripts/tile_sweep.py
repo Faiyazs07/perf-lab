@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Measure the blocked matmul kernel over a grid of tile sizes.
+"""Measure a tiled matmul kernel over a grid of tile sizes.
 
 Each (BLOCK_I, BLOCK_K, BLOCK_J) combination is compiled into its own binary,
-because the tile sizes are compile-time constants, then run with -k blocked.
+because the tile sizes are compile-time constants, then run with -k KERNEL (blocked or avx2_blocked).
 Prints a CSV sorted fastest first.
 
 Example:
@@ -28,8 +28,8 @@ def build(bi: int, bk: int, bj: int, cc: str, cflags: list[str]) -> Path:
     return out
 
 
-def gflops(binary: Path, n: int, reps: int) -> float:
-    proc = subprocess.run([str(binary), "-n", str(n), "-r", str(reps), "-k", "blocked"],
+def gflops(binary: Path, kernel: str, n: int, reps: int) -> float:
+    proc = subprocess.run([str(binary), "-n", str(n), "-r", str(reps), "-k", kernel],
                           capture_output=True, text=True, check=True)
     rows = [l for l in proc.stdout.splitlines() if l and not l.startswith("#")]
     header, row = rows[0].split(","), rows[1].split(",")
@@ -40,6 +40,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("-n", type=int, default=1024)
     ap.add_argument("-r", "--reps", type=int, default=3)
+    ap.add_argument("-k", "--kernel", default="avx2_blocked",
+                    help="tiled kernel to sweep (default: avx2_blocked)")
     ap.add_argument("--i", type=int, nargs="+", default=[32, 64, 128])
     ap.add_argument("--k", type=int, nargs="+", default=[64, 128, 256])
     ap.add_argument("--j", type=int, nargs="+", default=[128, 256, 512])
@@ -49,11 +51,11 @@ def main() -> int:
     cflags = os.environ.get("CFLAGS", "-O2 -march=native").split()
     results = []
     for bi, bk, bj in itertools.product(args.i, args.k, args.j):
-        g = gflops(build(bi, bk, bj, cc, cflags), args.n, args.reps)
+        g = gflops(build(bi, bk, bj, cc, cflags), args.kernel, args.n, args.reps)
         print(f"BLOCK_I={bi} BLOCK_K={bk} BLOCK_J={bj}: {g:.3f} GFLOPS", file=sys.stderr)
         results.append((g, bi, bk, bj))
 
-    print(f"# n={args.n} reps={args.reps} cc={cc} cflags={' '.join(cflags)}")
+    print(f"# kernel={args.kernel} n={args.n} reps={args.reps} cc={cc} cflags={' '.join(cflags)}")
     print("block_i,block_k,block_j,gflops")
     for g, bi, bk, bj in sorted(results, reverse=True):
         print(f"{bi},{bk},{bj},{g:.3f}")

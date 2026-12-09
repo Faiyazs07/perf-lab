@@ -3,7 +3,7 @@ CFLAGS ?= -O2 -march=native -Wall -Wextra
 N ?= 512
 
 KERNEL_SRC = kernels/matmul.c kernels/matmul_avx2.c
-KERNEL_HDR = kernels/matmul.h kernels/alloc.h
+KERNEL_HDR = kernels/matmul.h kernels/alloc.h kernels/tiles.h
 
 bin/bench_matmul: kernels/bench_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
 	mkdir -p bin
