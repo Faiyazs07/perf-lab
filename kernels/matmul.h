@@ -8,11 +8,19 @@ void matmul_naive(int n, const float *A, const float *B, float *C);
 void matmul_ikj(int n, const float *A, const float *B, float *C);
 void matmul_blocked(int n, const float *A, const float *B, float *C);
 
-/* Every kernel the tests and benchmark should cover, terminated by {0, 0}. */
+/* Every kernel the tests and benchmark should cover, terminated by {0}.
+ * available is NULL for portable kernels; otherwise it reports whether this
+ * CPU has the instructions the kernel needs (e.g. AVX2), and callers skip the
+ * kernel when it returns 0. */
 typedef struct {
     const char *name;
     matmul_fn fn;
+    int (*available)(void);
 } matmul_kernel;
+
+static inline int matmul_kernel_available(const matmul_kernel *k) {
+    return !k->available || k->available();
+}
 
 extern const matmul_kernel matmul_kernels[];
 #endif

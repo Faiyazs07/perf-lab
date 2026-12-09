@@ -44,9 +44,14 @@ int main(void) {
     int sizes[] = {1, 2, 3, 7, 16, 33, 64, 127, 200, 257, 300};
     int failed = 0;
     srand(1);
-    for (const matmul_kernel *k = matmul_kernels; k->name; k++)
+    for (const matmul_kernel *k = matmul_kernels; k->name; k++) {
+        if (!matmul_kernel_available(k)) {
+            printf("%-8s skipped: not supported on this CPU\n", k->name);
+            continue;
+        }
         for (unsigned s = 0; s < sizeof sizes / sizeof sizes[0]; s++)
             failed += !check(k->name, k->fn, sizes[s]);
+    }
     if (failed) { printf("%d check(s) failed\n", failed); return 1; }
     printf("all checks passed\n");
     return 0;
