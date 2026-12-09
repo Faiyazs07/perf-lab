@@ -6,8 +6,6 @@
 #include "matmul.h"
 #include "alloc.h"
 
-typedef void (*kernel_fn)(int, const float *, const float *, float *);
-
 static void reference(int n, const float *A, const float *B, double *C) {
     for (int i = 0; i < n; i++)
         for (int j = 0; j < n; j++) {
@@ -20,7 +18,7 @@ static void reference(int n, const float *A, const float *B, double *C) {
 
 /* Each output is a dot product of n terms in [-1, 1]; float accumulation error
  * grows roughly with n, so the tolerance scales with n. */
-static int check(const char *name, kernel_fn f, int n) {
+static int check(const char *name, matmul_fn f, int n) {
     size_t nn = (size_t)n * n;
     float *A = pl_alloc_floats(nn), *B = pl_alloc_floats(nn), *C = pl_alloc_floats(nn);
     double *R = pl_alloc(nn * sizeof(double));
@@ -42,16 +40,12 @@ static int check(const char *name, kernel_fn f, int n) {
 }
 
 int main(void) {
-    struct { const char *name; kernel_fn f; } k[] = {
-        {"naive", matmul_naive},
-        {"ikj", matmul_ikj},
-    };
     int sizes[] = {1, 2, 3, 7, 16, 33, 64, 127, 200};
     int failed = 0;
     srand(1);
-    for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++)
+    for (const matmul_kernel *k = matmul_kernels; k->name; k++)
         for (unsigned s = 0; s < sizeof sizes / sizeof sizes[0]; s++)
-            failed += !check(k[i].name, k[i].f, sizes[s]);
+            failed += !check(k->name, k->fn, sizes[s]);
     if (failed) { printf("%d check(s) failed\n", failed); return 1; }
     printf("all checks passed\n");
     return 0;

@@ -1,5 +1,17 @@
 #ifndef MATMUL_H
 #define MATMUL_H
+
+/* All kernels compute C = A * B for n x n row-major single-precision matrices. */
+typedef void (*matmul_fn)(int n, const float *A, const float *B, float *C);
+
 void matmul_naive(int n, const float *A, const float *B, float *C);
 void matmul_ikj(int n, const float *A, const float *B, float *C);
+
+/* Every kernel the tests and benchmark should cover, terminated by {0, 0}. */
+typedef struct {
+    const char *name;
+    matmul_fn fn;
+} matmul_kernel;
+
+extern const matmul_kernel matmul_kernels[];
 #endif
