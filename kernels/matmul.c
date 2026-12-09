@@ -21,3 +21,9 @@ void matmul_ikj(int n, const float *A, const float *B, float *C) {
                 C[i * n + j] += a * B[k * n + j];
         }
 }
+
+const matmul_kernel matmul_kernels[] = {
+    {"naive", matmul_naive},
+    {"ikj", matmul_ikj},
+    {0, 0},
+};
