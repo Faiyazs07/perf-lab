@@ -6,6 +6,7 @@ typedef void (*matmul_fn)(int n, const float *A, const float *B, float *C);
 
 void matmul_naive(int n, const float *A, const float *B, float *C);
 void matmul_ikj(int n, const float *A, const float *B, float *C);
+void matmul_blocked(int n, const float *A, const float *B, float *C);
 
 /* Every kernel the tests and benchmark should cover, terminated by {0, 0}. */
 typedef struct {
