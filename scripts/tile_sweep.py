@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Measure a tiled matmul kernel over a grid of tile sizes.
+"""Measure a tiled matmul kernel over a grid of compile-time tile sizes.
 
-Each (BLOCK_I, BLOCK_K, BLOCK_J) combination is compiled into its own binary,
-because the tile sizes are compile-time constants, then run with -k KERNEL (blocked or avx2_blocked).
-Prints a CSV sorted fastest first.
+Each combination of values is compiled into its own binary, because tile sizes
+are preprocessor constants, then run with -k KERNEL. Prints a CSV sorted
+fastest first.
 
-Example:
-    python3 scripts/tile_sweep.py -n 1024 --i 32 64 128 --k 64 128 256 --j 128 256 512
+Examples:
+    # blocked kernels: BLOCK_I / BLOCK_K / BLOCK_J
+    python3 scripts/tile_sweep.py -k avx2_blocked --set BLOCK_K=64,128 --set BLOCK_J=256,512
+    # packed kernel: MC / KC / NC
+    python3 scripts/tile_sweep.py -k avx2_packed --set MC=72,96,144 --set KC=128,256,384
 """
 import argparse
 import itertools
@@ -18,11 +21,25 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 SOURCES = ["kernels/bench_matmul.c", "kernels/matmul.c", "kernels/matmul_avx2.c"]
 
+DEFAULT_GRID = {
+    "blocked": {"BLOCK_I": [32, 64, 128], "BLOCK_K": [64, 128, 256], "BLOCK_J": [128, 256, 512]},
+    "avx2_blocked": {"BLOCK_I": [32, 64, 128], "BLOCK_K": [64, 128, 256], "BLOCK_J": [128, 256, 512]},
+    "avx2_packed": {"MC": [48, 96, 144], "KC": [128, 256, 384], "NC": [512, 1024, 2048]},
+}
 
-def build(bi: int, bk: int, bj: int, cc: str, cflags: list[str]) -> Path:
-    out = REPO / "bin" / "tiles" / f"bench_{bi}_{bk}_{bj}"
+
+def parse_set(text: str) -> tuple[str, list[int]]:
+    name, _, values = text.partition("=")
+    if not name or not values:
+        raise argparse.ArgumentTypeError(f"expected NAME=v1,v2,..., got {text!r}")
+    return name, [int(v) for v in values.split(",")]
+
+
+def build(defs: dict[str, int], cc: str, cflags: list[str]) -> Path:
+    tag = "_".join(f"{k}{v}" for k, v in defs.items())
+    out = REPO / "bin" / "tiles" / f"bench_{tag}"
     out.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [cc, *cflags, f"-DBLOCK_I={bi}", f"-DBLOCK_K={bk}", f"-DBLOCK_J={bj}",
+    cmd = [cc, *cflags, *(f"-D{k}={v}" for k, v in defs.items()),
            "-o", str(out), *SOURCES, "-lm"]
     subprocess.run(cmd, cwd=REPO, check=True)
     return out
@@ -40,25 +57,28 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("-n", type=int, default=1024)
     ap.add_argument("-r", "--reps", type=int, default=3)
-    ap.add_argument("-k", "--kernel", default="avx2_blocked",
-                    help="tiled kernel to sweep (default: avx2_blocked)")
-    ap.add_argument("--i", type=int, nargs="+", default=[32, 64, 128])
-    ap.add_argument("--k", type=int, nargs="+", default=[64, 128, 256])
-    ap.add_argument("--j", type=int, nargs="+", default=[128, 256, 512])
+    ap.add_argument("-k", "--kernel", default="avx2_packed", choices=sorted(DEFAULT_GRID))
+    ap.add_argument("--set", type=parse_set, action="append", default=[],
+                    metavar="NAME=v1,v2", help="values to try for one tile macro")
     args = ap.parse_args()
+
+    grid = dict(DEFAULT_GRID[args.kernel])
+    grid.update(dict(args.set))
+    names = list(grid)
 
     cc = os.environ.get("CC", "gcc")
     cflags = os.environ.get("CFLAGS", "-O2 -march=native").split()
     results = []
-    for bi, bk, bj in itertools.product(args.i, args.k, args.j):
-        g = gflops(build(bi, bk, bj, cc, cflags), args.kernel, args.n, args.reps)
-        print(f"BLOCK_I={bi} BLOCK_K={bk} BLOCK_J={bj}: {g:.3f} GFLOPS", file=sys.stderr)
-        results.append((g, bi, bk, bj))
+    for values in itertools.product(*(grid[k] for k in names)):
+        defs = dict(zip(names, values))
+        g = gflops(build(defs, cc, cflags), args.kernel, args.n, args.reps)
+        print(" ".join(f"{k}={v}" for k, v in defs.items()) + f": {g:.3f} GFLOPS", file=sys.stderr)
+        results.append((g, values))
 
     print(f"# kernel={args.kernel} n={args.n} reps={args.reps} cc={cc} cflags={' '.join(cflags)}")
-    print("block_i,block_k,block_j,gflops")
-    for g, bi, bk, bj in sorted(results, reverse=True):
-        print(f"{bi},{bk},{bj},{g:.3f}")
+    print(",".join(k.lower() for k in names) + ",gflops")
+    for g, values in sorted(results, reverse=True):
+        print(",".join(map(str, values)) + f",{g:.3f}")
     return 0
 
 
