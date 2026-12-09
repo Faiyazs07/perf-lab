@@ -44,13 +44,21 @@ int main(int argc, char **argv) {
     };
     matmul_naive(n, A, B, ref);
     double flops = 2.0 * n * n * (double)n;
+    /* Inputs are in [0, 1], so each output is about n/4 and float rounding error
+     * grows with both the magnitude and the length of the sum: scale by n*n. */
+    float tol = 1e-6f * n * n + 1e-6f;
+    int bad = 0;
     printf("kernel,n,seconds,gflops,max_abs_err\n");
     for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++) {
         double s = time_kernel(k[i].f, n, A, B, C, reps);
         float err = 0;
         for (int j = 0; j < n * n; j++) { float d = fabsf(C[j] - ref[j]); if (d > err) err = d; }
         printf("%s,%d,%.6f,%.3f,%.2e\n", k[i].name, n, s, flops / s / 1e9, err);
+        if (!(err <= tol)) {
+            fprintf(stderr, "%s: max error %.2e exceeds %.2e\n", k[i].name, err, tol);
+            bad = 1;
+        }
     }
     free(A); free(B); free(ref); free(C);
-    return 0;
+    return bad;
 }
