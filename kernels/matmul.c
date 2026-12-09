@@ -58,8 +58,8 @@ void matmul_blocked(int n, const float *A, const float *B, float *C) {
 }
 
 const matmul_kernel matmul_kernels[] = {
-    {"naive", matmul_naive},
-    {"ikj", matmul_ikj},
-    {"blocked", matmul_blocked},
-    {0, 0},
+    {"naive", matmul_naive, 0},
+    {"ikj", matmul_ikj, 0},
+    {"blocked", matmul_blocked, 0},
+    {0, 0, 0},
 };
