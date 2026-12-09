@@ -8,6 +8,10 @@ void matmul_naive(int n, const float *A, const float *B, float *C);
 void matmul_ikj(int n, const float *A, const float *B, float *C);
 void matmul_blocked(int n, const float *A, const float *B, float *C);
 
+/* kernels/matmul_avx2.c: need AVX2 and FMA, checked at run time. */
+int matmul_avx2_available(void);
+void matmul_avx2_blocked(int n, const float *A, const float *B, float *C);
+
 /* Every kernel the tests and benchmark should cover, terminated by {0}.
  * available is NULL for portable kernels; otherwise it reports whether this
  * CPU has the instructions the kernel needs (e.g. AVX2), and callers skip the
