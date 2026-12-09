@@ -53,5 +53,9 @@ const matmul_kernel matmul_kernels[] = {
     {"avx2_blocked", matmul_avx2_blocked, matmul_avx2_available},
     {"avx2_packed", matmul_avx2_packed, matmul_avx2_available},
     {"avx2_packed_mt", matmul_avx2_packed_mt, matmul_avx2_available},
+#ifdef PL_HAVE_BLAS
+    {"openblas", matmul_openblas, 0},
+    {"openblas_mt", matmul_openblas_mt, 0},
+#endif
     {0, 0, 0},
 };
