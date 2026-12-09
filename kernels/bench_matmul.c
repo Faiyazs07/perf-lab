@@ -28,6 +28,10 @@ static double time_kernel(kernel_fn f, int n, const float *A, const float *B, fl
 int main(int argc, char **argv) {
     int n = argc > 1 ? atoi(argv[1]) : 512;
     int reps = argc > 2 ? atoi(argv[2]) : 3;
+    if (n < 1 || n > 16384 || reps < 1) {
+        fprintf(stderr, "usage: %s [n (1..16384)] [reps (>=1)]\n", argv[0]);
+        return 2;
+    }
     size_t nn = (size_t)n * n;
     float *A = pl_alloc_floats(nn), *B = pl_alloc_floats(nn);
     float *ref = pl_alloc_floats(nn), *C = pl_alloc_floats(nn);
