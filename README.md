@@ -24,7 +24,7 @@ make bench          # builds and runs a 512x512 benchmark
 make bench N=1024   # bigger size
 ```
 
-Output is CSV: kernel, size, best time, GFLOPS, and the max error against the naive result.
+Output is CSV: kernel, size, repetitions, best and median time, GFLOPS (from the best time), and the max error against the naive result. The run exits non-zero if any kernel is wrong.
 
 ## Roadmap
 
