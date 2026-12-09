@@ -16,6 +16,7 @@ static double now_sec(void) {
 
 static double time_kernel(kernel_fn f, int n, const float *A, const float *B, float *C, int reps) {
     double best = 1e30;
+    f(n, A, B, C); /* warm-up: faults in pages and fills caches before timing */
     for (int r = 0; r < reps; r++) {
         double t0 = now_sec();
         f(n, A, B, C);
