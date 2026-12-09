@@ -38,6 +38,14 @@ bin/peak: kernels/peak.c
 peak: bin/peak
 	./bin/peak
 
+bin/stream: kernels/stream.c kernels/alloc.h
+	mkdir -p bin
+	$(CC) $(CFLAGS) -o $@ kernels/stream.c -lpthread
+
+# Memory ceiling for the roofline: STREAM-style triad bandwidth.
+stream: bin/stream
+	./bin/stream
+
 bench: bin/bench_matmul
 	./bin/bench_matmul -n $(N)
 
@@ -66,4 +74,4 @@ tsan: bin/test_matmul_tsan
 clean:
 	rm -rf bin
 
-.PHONY: bench peak test asan tsan clean
+.PHONY: bench peak stream test asan tsan clean
