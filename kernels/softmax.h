@@ -12,6 +12,10 @@ typedef void (*softmax_fn)(int rows, int cols, const float *x, float *y);
 void softmax_3pass(int rows, int cols, const float *x, float *y);
 void softmax_online(int rows, int cols, const float *x, float *y);
 
+/* kernels/softmax_avx2.c: need AVX2 and FMA, checked at run time. */
+int softmax_avx2_available(void);
+void softmax_avx2_3pass(int rows, int cols, const float *x, float *y);
+
 typedef struct {
     const char *name;
     softmax_fn fn;

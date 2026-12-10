@@ -34,7 +34,7 @@ bin/test_matmul_small_tiles: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
 	mkdir -p bin
 	$(CC) $(CFLAGS) $(DEFS) $(SMALL_TILES) -Ikernels -o $@ tests/test_matmul.c $(KERNEL_SRC) $(LIBS)
 
-SOFTMAX_SRC = kernels/softmax.c kernels/threads.c
+SOFTMAX_SRC = kernels/softmax.c kernels/softmax_avx2.c kernels/threads.c
 SOFTMAX_HDR = kernels/softmax.h kernels/alloc.h kernels/threads.h kernels/simd_exp.h
 
 bin/test_softmax: tests/test_softmax.c $(SOFTMAX_SRC) $(SOFTMAX_HDR)
