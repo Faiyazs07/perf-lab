@@ -48,31 +48,45 @@ Output is CSV: kernel, size, repetitions, best and median time, GFLOPS (from the
 
 ## Results
 
-Measured on the development container, not a dedicated benchmark machine: an
-Intel Xeon @ 2.1 GHz (4 vCPUs, AVX-512 capable), gcc 13.3 `-O2 -march=native`,
-OpenBLAS 0.3.26 (Cooperlake core). n = 1024, best of 5. Run-to-run noise on
-this machine is about ±15%, so treat these as approximate.
+Every number below comes from a saved receipt in [`benchmarks/`](benchmarks/INDEX.md):
+the full CSV with the commit it was built from, the command, the CPU, compiler
+and flags. Receipts are recorded with `scripts/record.py`, which refuses to
+measure uncommitted code.
 
-| Kernel | Threads | GFLOP/s | vs naive | vs ikj | % of AVX2 peak |
-|---|---|---|---|---|---|
-| naive | 1 | 0.31 | 1x | | |
-| ikj (loop reorder) | 1 | 5.3 | 17x | 1x | 5% |
-| blocked | 1 | 6.1 | 20x | 1.1x | 6% |
-| avx2_blocked | 1 | 26.0 | 85x | 4.9x | 26% |
-| avx2_packed (6x16 micro-kernel) | 1 | 80.2 | 261x | 15x | 79% |
-| openblas | 1 | 126.3 | 411x | 24x | (uses AVX-512) |
-| avx2_packed_mt | 4 | 268.3 | 874x | 50x | 66% |
-| openblas_mt | 4 | 454.5 | 1480x | 85x | (uses AVX-512) |
+Machine: the development container, not a dedicated benchmark machine. Intel
+Xeon @ 2.1 GHz, 4 vCPUs (AVX-512 capable), gcc 13.3 `-O2 -march=native`,
+OpenBLAS 0.3.26 (Cooperlake core). Run-to-run noise here is about ±15%.
 
-Ceilings from `make roofline` on the same machine: AVX2 FMA peak 101 GFLOP/s on
-one core (130 in other runs) and 409 on four; AVX-512 190 and 715; triad
-bandwidth 11.2 GB/s on one thread and 43 GB/s on four. The "% of AVX2 peak"
-column uses the ceiling from the same run (101 / 409); against the 130 GFLOP/s
-seen in other runs, avx2_packed would be about 62%.
+Matmul, n = 1024, best of 7, commit `47d9d95`
+([1 thread](benchmarks/2026-12-10_47d9d9545694_matmul-1thread.csv),
+[4 threads](benchmarks/2026-12-10_47d9d9545694_matmul-4threads.csv)):
 
-Notes:
-- The naive kernel is unusually slow at n = 1024 because it reads B down a
-  column; most of the speedup over naive is fixing that access pattern, which
-  is why the table also compares with ikj.
-- OpenBLAS is faster mainly because it uses 16-wide AVX-512 FMAs here; these
-  kernels use 8-wide AVX2.
+| Kernel | Threads | GFLOP/s | vs ikj |
+|---|---|---|---|
+| naive | 1 | 0.74 | 0.14x |
+| ikj (loop reorder) | 1 | 5.2 | 1x |
+| blocked (scalar) | 1 | 4.7 | 0.9x |
+| avx2_blocked | 1 | 29.0 | 5.6x |
+| avx2_packed (6x16 micro-kernel) | 1 | 80.5 | 15.4x |
+| openblas | 1 | 152.3 | 29.2x |
+| avx2_packed_mt | 4 | 293.9 | 56.3x |
+| openblas_mt | 4 | 557.6 | 106.8x |
+
+What the numbers say:
+- **ikj is the baseline**, not naive. Naive reads B down a column and its
+  speed varies 2x between runs (0.31 to 0.74 GFLOP/s across receipts), so
+  ratios against it are unstable.
+- **Scalar cache blocking does not help on this CPU** (0.9x): the scalar loop
+  is limited by compute, not by cache misses. Blocking pays off once the
+  inner loop is vectorized.
+- **The packed micro-kernel is the big step** (avx2_blocked → avx2_packed,
+  2.8x): it keeps a 6x16 block of C in registers instead of reloading it.
+- **Threads scale 3.7x on 4 vCPUs.**
+- **OpenBLAS is still about 1.9x faster** because it uses 16-wide AVX-512
+  FMAs on this CPU; these kernels use 8-wide AVX2.
+
+Peak AVX2 FMA throughput ([receipt](benchmarks/2026-12-10_47d9d9545694_peak-flops.csv))
+was 89.4 GFLOP/s on one core and 363.8 on four in the same session, which puts
+avx2_packed at 90% and avx2_packed_mt at 81% of peak. The peak probe itself
+varies with the CPU's turbo clock (up to 130.7 GFLOP/s on one core in another
+run); against that, avx2_packed is at 62%.
