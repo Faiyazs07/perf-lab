@@ -15,7 +15,7 @@ LIBS += -lopenblas
 endif
 KERNEL_HDR = kernels/matmul.h kernels/alloc.h kernels/tiles.h kernels/threads.h
 
-bin/bench_matmul: kernels/bench_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
+bin/bench_matmul: kernels/bench_matmul.c kernels/bench_common.h $(KERNEL_SRC) $(KERNEL_HDR)
 	mkdir -p bin
 	$(CC) $(CFLAGS) $(DEFS) -DPL_CFLAGS='"$(CFLAGS)"' -o $@ kernels/bench_matmul.c $(KERNEL_SRC) $(LIBS)
 
