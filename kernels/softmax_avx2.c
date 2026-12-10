@@ -67,3 +67,64 @@ AVX2 void softmax_avx2_3pass(int rows, int cols, const float *x, float *y) {
         for (; j < cols; j++) yr[j] *= inv;
     }
 }
+
+/* Online softmax, vectorized. Each of the 8 lanes keeps its own running max
+ * m and sum d over the columns it sees; the lanes are merged at the end of
+ * the row as D = sum_i d_i * exp(m_i - M) with M = max_i m_i. Then a second
+ * pass writes exp(x - M) / D.
+ *
+ * -inf needs care: when a lane has only seen -inf, m is -inf and
+ * (-inf) - (-inf) is NaN. The rescale factor is forced to 1 when the max did
+ * not change, and the new term to 0 when the input is -inf. The first guard
+ * is defensive: exp256_ps clamps NaN to about 1e-38, and it only ever
+ * multiplies a lane sum that is still 0, so removing it does not change the
+ * test results. The second guard is needed for an exact 0.
+ *
+ * Measured on the dev container this is about half the speed of
+ * softmax_avx2_3pass (4.6 vs 8.5-8.9 GB/s at 4096x4096; 3.9 vs 5.5 GB/s with
+ * 4M-column rows that do not fit in L2): it evaluates exp three times per
+ * element instead of once, and the pass it saves is cheap. Online softmax
+ * pays off when the saved pass is expensive, e.g. when fused into attention
+ * so the scores never need to be stored. */
+AVX2 void softmax_avx2_online(int rows, int cols, const float *x, float *y) {
+    const __m256 ninf = _mm256_set1_ps(-INFINITY), one = _mm256_set1_ps(1.0f);
+    for (int r = 0; r < rows; r++) {
+        const float *xr = x + (size_t)r * cols;
+        float *yr = y + (size_t)r * cols;
+        __m256 vm = ninf, vd = _mm256_setzero_ps();
+        int j = 0;
+        for (; j + 8 <= cols; j += 8) {
+            __m256 v = _mm256_loadu_ps(xr + j);
+            __m256 mn = _mm256_max_ps(vm, v);
+            __m256 scale = _mm256_blendv_ps(exp256_ps(_mm256_sub_ps(vm, mn)), one,
+                                            _mm256_cmp_ps(vm, mn, _CMP_EQ_OQ));
+            __m256 term = _mm256_andnot_ps(_mm256_cmp_ps(v, ninf, _CMP_EQ_OQ),
+                                           exp256_ps(_mm256_sub_ps(v, mn)));
+            vd = _mm256_fmadd_ps(vd, scale, term);
+            vm = mn;
+        }
+        /* Merge lanes. */
+        float ml[8], dl[8], m = -INFINITY, d = 0.0f;
+        _mm256_storeu_ps(ml, vm);
+        _mm256_storeu_ps(dl, vd);
+        for (int i = 0; i < 8; i++) m = ml[i] > m ? ml[i] : m;
+        for (int i = 0; i < 8; i++)
+            if (dl[i] != 0.0f) d += dl[i] * (ml[i] == m ? 1.0f : expf(ml[i] - m));
+        /* Scalar tail: same update as softmax_online. */
+        for (; j < cols; j++) {
+            float v = xr[j];
+            if (v > m) {
+                d = d * (m == -INFINITY ? 0.0f : expf(m - v)) + 1.0f;
+                m = v;
+            } else if (v != -INFINITY) {
+                d += expf(v - m);
+            }
+        }
+        float inv = 1.0f / d;
+        __m256 vmax = _mm256_set1_ps(m), vinv = _mm256_set1_ps(inv);
+        j = 0;
+        for (; j + 8 <= cols; j += 8)
+            _mm256_storeu_ps(yr + j, _mm256_mul_ps(exp256_ps(_mm256_sub_ps(_mm256_loadu_ps(xr + j), vmax)), vinv));
+        for (; j < cols; j++) yr[j] = expf(xr[j] - m) * inv;
+    }
+}
