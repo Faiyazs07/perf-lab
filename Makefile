@@ -84,8 +84,14 @@ bin/test_matmul_asan: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
 	$(CC) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -march=native -Wall -Wextra $(DEFS) $(SMALL_TILES) \
 		-Ikernels -o $@ tests/test_matmul.c $(KERNEL_SRC) $(LIBS)
 
-asan: bin/test_matmul_asan
+bin/test_softmax_asan: tests/test_softmax.c $(SOFTMAX_SRC) $(SOFTMAX_HDR)
+	mkdir -p bin
+	$(CC) -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -march=native -Wall -Wextra \
+		-Ikernels -o $@ tests/test_softmax.c $(SOFTMAX_SRC) -lm -lpthread
+
+asan: bin/test_matmul_asan bin/test_softmax_asan
 	./bin/test_matmul_asan
+	./bin/test_softmax_asan
 
 # ThreadSanitizer build: checks the *_mt kernels for data races.
 bin/test_matmul_tsan: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
@@ -93,8 +99,14 @@ bin/test_matmul_tsan: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
 	$(CC) -O1 -g -fsanitize=thread -march=native -Wall -Wextra $(DEFS) $(SMALL_TILES) \
 		-Ikernels -o $@ tests/test_matmul.c $(KERNEL_SRC) $(LIBS)
 
-tsan: bin/test_matmul_tsan
+bin/test_softmax_tsan: tests/test_softmax.c $(SOFTMAX_SRC) $(SOFTMAX_HDR)
+	mkdir -p bin
+	$(CC) -O1 -g -fsanitize=thread -march=native -Wall -Wextra \
+		-Ikernels -o $@ tests/test_softmax.c $(SOFTMAX_SRC) -lm -lpthread
+
+tsan: bin/test_matmul_tsan bin/test_softmax_tsan
 	PL_THREADS=3 ./bin/test_matmul_tsan
+	PL_THREADS=3 ./bin/test_softmax_tsan
 
 clean:
 	rm -rf bin
