@@ -19,6 +19,6 @@ void matmul_openblas(int n, const float *A, const float *B, float *C) {
 }
 
 void matmul_openblas_mt(int n, const float *A, const float *B, float *C) {
-    openblas_set_num_threads(matmul_threads());
+    openblas_set_num_threads(pl_threads());
     sgemm(n, A, B, C);
 }
