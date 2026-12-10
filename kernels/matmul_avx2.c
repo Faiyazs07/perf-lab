@@ -63,7 +63,9 @@ AVX2 void matmul_avx2_blocked(int n, const float *A, const float *B, float *C) {
  * Loop sizes: a KC x NC block of packed B is reused by every A panel, and an
  * MC x KC block of packed A is reused by every B panel. Defaults were picked
  * with scripts/tile_sweep.py on the dev container (48 KiB L1d and 2 MiB L2
- * per core): MC=48 beat MC=96 by 10-15% in four of four runs at KC=256. */
+ * per core): MC=48 beat MC=96 in an interleaved A/B at KC=256 (6 runs each,
+ * medians about 79 vs 77 GFLOP/s, so ~2-3%). An earlier, non-interleaved
+ * comparison suggested 10-15%; that did not hold up. */
 #define MR 6
 #define NR 16
 #ifndef MC
