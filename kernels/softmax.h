@@ -10,6 +10,7 @@
 typedef void (*softmax_fn)(int rows, int cols, const float *x, float *y);
 
 void softmax_3pass(int rows, int cols, const float *x, float *y);
+void softmax_online(int rows, int cols, const float *x, float *y);
 
 typedef struct {
     const char *name;
