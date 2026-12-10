@@ -35,11 +35,15 @@ bin/test_matmul_small_tiles: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
 	$(CC) $(CFLAGS) $(DEFS) $(SMALL_TILES) -Ikernels -o $@ tests/test_matmul.c $(KERNEL_SRC) $(LIBS)
 
 SOFTMAX_SRC = kernels/softmax.c kernels/threads.c
-SOFTMAX_HDR = kernels/softmax.h kernels/alloc.h kernels/threads.h
+SOFTMAX_HDR = kernels/softmax.h kernels/alloc.h kernels/threads.h kernels/simd_exp.h
 
 bin/test_softmax: tests/test_softmax.c $(SOFTMAX_SRC) $(SOFTMAX_HDR)
 	mkdir -p bin
 	$(CC) $(CFLAGS) -Ikernels -o $@ tests/test_softmax.c $(SOFTMAX_SRC) -lm -lpthread
+
+bin/test_exp: tests/test_exp.c kernels/simd_exp.h
+	mkdir -p bin
+	$(CC) $(CFLAGS) -Ikernels -o $@ tests/test_exp.c -lm
 
 bin/bench_softmax: kernels/bench_softmax.c kernels/bench_common.h $(SOFTMAX_SRC) $(SOFTMAX_HDR)
 	mkdir -p bin
@@ -85,9 +89,10 @@ roofline: bin/peak bin/stream bin/bench_matmul
 bench: bin/bench_matmul
 	./bin/bench_matmul -n $(N)
 
-test: bin/test_matmul bin/test_matmul_small_tiles bin/test_softmax
+test: bin/test_matmul bin/test_matmul_small_tiles bin/test_exp bin/test_softmax
 	./bin/test_matmul
 	./bin/test_matmul_small_tiles
+	./bin/test_exp
 	./bin/test_softmax
 
 # AddressSanitizer + UBSan build of the tests: catches out-of-bounds edge handling.
