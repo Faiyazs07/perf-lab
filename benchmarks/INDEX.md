@@ -1,0 +1,15 @@
+# Benchmark receipts
+
+Each row is one saved run. The CSV holds the full output, including the CPU,
+compiler, flags and thread count. Runs recorded on the development container
+share its hardware with other workloads, so expect about ±15% run-to-run noise.
+
+| Date (UTC) | Commit | Label | Command | Best result | File |
+|---|---|---|---|---|---|
+| 2026-12-10 | `97a584bd0cee` | baseline-naive-ikj | `./bin/bench_matmul 1024 5` | ikj: 4.9 GFLOP/s | [2026-12-10_97a584bd0cee_baseline-naive-ikj.csv](2026-12-10_97a584bd0cee_baseline-naive-ikj.csv) |
+| 2026-12-10 | `6d1cbc1ec8a6` | cache-blocking | `./bin/bench_matmul -n 1024 -r 5` | ikj: 4.9 GFLOP/s | [2026-12-10_6d1cbc1ec8a6_cache-blocking.csv](2026-12-10_6d1cbc1ec8a6_cache-blocking.csv) |
+| 2026-12-10 | `4bfd7225543f` | avx2-blocked | `./bin/bench_matmul -n 1024 -r 5` | avx2_blocked: 24.0 GFLOP/s | [2026-12-10_4bfd7225543f_avx2-blocked.csv](2026-12-10_4bfd7225543f_avx2-blocked.csv) |
+| 2026-12-10 | `e2999fdc0303` | avx2-packed-6x16 | `./bin/bench_matmul -n 1024 -r 5` | avx2_packed: 77.5 GFLOP/s | [2026-12-10_e2999fdc0303_avx2-packed-6x16.csv](2026-12-10_e2999fdc0303_avx2-packed-6x16.csv) |
+| 2026-12-10 | `5c4edf61a277` | avx2-packed-mc48 | `./bin/bench_matmul -n 1024 -r 5` | avx2_packed: 77.7 GFLOP/s | [2026-12-10_5c4edf61a277_avx2-packed-mc48.csv](2026-12-10_5c4edf61a277_avx2-packed-mc48.csv) |
+| 2026-12-10 | `b1e5019f1e05` | pthreads | `./bin/bench_matmul -n 1024 -r 5` | avx2_packed_mt: 295.1 GFLOP/s | [2026-12-10_b1e5019f1e05_pthreads.csv](2026-12-10_b1e5019f1e05_pthreads.csv) |
+| 2026-12-10 | `81048bcbcde8` | openblas-baseline | `./bin/bench_matmul -n 1024 -r 5` | openblas_mt: 554.9 GFLOP/s | [2026-12-10_81048bcbcde8_openblas-baseline.csv](2026-12-10_81048bcbcde8_openblas-baseline.csv) |
