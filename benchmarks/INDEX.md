@@ -13,3 +13,6 @@ share its hardware with other workloads, so expect about ±15% run-to-run noise.
 | 2026-12-10 | `5c4edf61a277` | avx2-packed-mc48 | `./bin/bench_matmul -n 1024 -r 5` | avx2_packed: 77.7 GFLOP/s | [2026-12-10_5c4edf61a277_avx2-packed-mc48.csv](2026-12-10_5c4edf61a277_avx2-packed-mc48.csv) |
 | 2026-12-10 | `b1e5019f1e05` | pthreads | `./bin/bench_matmul -n 1024 -r 5` | avx2_packed_mt: 295.1 GFLOP/s | [2026-12-10_b1e5019f1e05_pthreads.csv](2026-12-10_b1e5019f1e05_pthreads.csv) |
 | 2026-12-10 | `81048bcbcde8` | openblas-baseline | `./bin/bench_matmul -n 1024 -r 5` | openblas_mt: 554.9 GFLOP/s | [2026-12-10_81048bcbcde8_openblas-baseline.csv](2026-12-10_81048bcbcde8_openblas-baseline.csv) |
+| 2026-12-10 | `516d98949f94` | matmul-1thread | `./bin/bench_matmul -n 1024 -r 7 -t 1 -k naive,ikj,blocked,avx2_blocked,avx2_packed,openblas` | openblas: 152.3 GFLOP/s | [2026-12-10_516d98949f94_matmul-1thread.csv](2026-12-10_516d98949f94_matmul-1thread.csv) |
+| 2026-12-10 | `516d98949f94` | matmul-4threads | `./bin/bench_matmul -n 1024 -r 7 -k avx2_packed_mt,openblas_mt` | openblas_mt: 557.6 GFLOP/s | [2026-12-10_516d98949f94_matmul-4threads.csv](2026-12-10_516d98949f94_matmul-4threads.csv) |
+| 2026-12-10 | `516d98949f94` | peak-flops | `./bin/peak` | avx512_fma: 658.0 GFLOP/s | [2026-12-10_516d98949f94_peak-flops.csv](2026-12-10_516d98949f94_peak-flops.csv) |
