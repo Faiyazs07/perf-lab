@@ -196,7 +196,7 @@ static void *rows_worker(void *arg) {
 }
 
 void matmul_avx2_packed_mt(int n, const float *A, const float *B, float *C) {
-    int t = matmul_threads();
+    int t = pl_threads();
     int panels = (n + MR - 1) / MR;
     if (t > panels) t = panels;
     if (t <= 1) { packed_rows(n, A, B, C, 0, n); return; }

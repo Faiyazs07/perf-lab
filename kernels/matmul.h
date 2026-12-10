@@ -1,5 +1,6 @@
 #ifndef MATMUL_H
 #define MATMUL_H
+#include "threads.h"
 
 /* All kernels compute C = A * B for n x n row-major single-precision matrices. */
 typedef void (*matmul_fn)(int n, const float *A, const float *B, float *C);
@@ -17,11 +18,6 @@ void matmul_avx2_packed_mt(int n, const float *A, const float *B, float *C);
 /* kernels/matmul_blas.c: OpenBLAS baseline, only with PL_HAVE_BLAS. */
 void matmul_openblas(int n, const float *A, const float *B, float *C);
 void matmul_openblas_mt(int n, const float *A, const float *B, float *C);
-
-/* kernels/threads.c: thread count for the *_mt kernels. Set explicitly, else
- * the PL_THREADS environment variable, else the number of online CPUs. */
-void matmul_set_threads(int t);
-int matmul_threads(void);
 
 /* Every kernel the tests and benchmark should cover, terminated by {0}.
  * available is NULL for portable kernels; otherwise it reports whether this
