@@ -1,0 +1,13 @@
+# commit: 3830167ba2ac2e0c8095098b949032ec55bb4962
+# subject: kernels: add AVX2 three-pass softmax
+# recorded: 2026-12-10T22:23:30+00:00
+# command: ./bin/bench_softmax -m 4096 -n 4096 -r 7
+# cpu: Intel(R) Xeon(R) Processor @ 2.10GHz
+# online_cpus: 4
+# compiler: 13.3.0
+# cflags: -O2 -march=native -Wall -Wextra
+# threads: 4
+kernel,rows,cols,reps,best_s,median_s,gb_per_s,max_rel_err
+3pass,4096,4096,7,0.111804,0.113127,1.20,0.00e+00
+online,4096,4096,7,0.113493,0.115227,1.18,3.06e-06
+avx2_3pass,4096,4096,7,0.015649,0.015815,8.58,5.77e-06
