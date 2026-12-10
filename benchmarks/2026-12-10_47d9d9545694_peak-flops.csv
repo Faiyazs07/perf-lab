@@ -1,0 +1,9 @@
+# commit: 47d9d9545694cca4ef3a193f7a98cfa6d138d0f6
+# subject: scripts: let record.py run several times before receipts are committed
+# recorded: 2026-12-10T22:20:27+00:00
+# command: ./bin/peak
+isa,threads,gflops
+avx2_fma,1,89.4
+avx2_fma,4,363.8
+avx512_fma,1,168.4
+avx512_fma,4,658.0

@@ -1,0 +1,13 @@
+# commit: 47d9d9545694cca4ef3a193f7a98cfa6d138d0f6
+# subject: scripts: let record.py run several times before receipts are committed
+# recorded: 2026-12-10T22:20:22+00:00
+# command: ./bin/bench_matmul -n 1024 -r 7 -k avx2_packed_mt,openblas_mt
+# cpu: Intel(R) Xeon(R) Processor @ 2.10GHz
+# online_cpus: 4
+# compiler: 13.3.0
+# cflags: -O2 -march=native -Wall -Wextra
+# openblas: OpenBLAS 0.3.26 NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Cooperlake MAX_THREADS=64 (core Cooperlake)
+# threads: 4
+kernel,n,reps,best_s,median_s,gflops,max_abs_err
+avx2_packed_mt,1024,7,0.007306,0.007807,293.943,5.80e-04
+openblas_mt,1024,7,0.003852,0.004014,557.561,5.80e-04
