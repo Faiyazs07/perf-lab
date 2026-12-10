@@ -48,6 +48,9 @@ static inline void print_machine_info(void) {
         }
         fclose(f);
     }
+#ifdef PL_COMMIT
+    printf("# commit: %s\n", PL_COMMIT);
+#endif
     printf("# cpu: %s\n", model);
     printf("# online_cpus: %ld\n", sysconf(_SC_NPROCESSORS_ONLN));
 #ifdef __VERSION__
