@@ -2,7 +2,7 @@
 
 A CPU performance-engineering lab: hand-optimized C/C++ kernels, a benchmark harness, a profiler trace analyzer, and CI that catches performance regressions.
 
-> **Status: in progress.** The matmul kernels (scalar, cache-blocked, AVX2, multithreaded), the OpenBLAS baseline and the roofline tooling work today. Everything else is listed in the roadmap and checked off as it lands. Results are only added here once they are measured.
+> **Status: in progress.** The matmul and softmax kernels (scalar, AVX2, multithreaded), the OpenBLAS baseline, the roofline tooling and the benchmark receipts work today. Everything else is listed in the roadmap and checked off as it lands. Results are only added here once they are measured.
 
 ## Why
 
@@ -12,7 +12,8 @@ Most ML runtime is spent in a handful of kernels (matmul, softmax, attention). T
 
 | Part | What it does | Status |
 |---|---|---|
-| `kernels/` | Matmul variants in C, checked against a double-precision reference; peak FLOP/s and bandwidth probes | matmul done |
+| `kernels/` | Matmul and softmax variants in C, checked against double-precision references; vectorized exp; peak FLOP/s and bandwidth probes | matmul and softmax done |
+| `benchmarks/` | Saved benchmark receipts: CSV + the commit that produced it | ongoing |
 | `scripts/` | Size sweeps, tile-size tuning, thread scaling, roofline chart | done for matmul |
 | `bench/` | Python harness that runs kernels and small PyTorch models | planned |
 | `analyzer/` | Parses PyTorch profiler traces, flags idle gaps and memory-bound ops, WebGL timeline | planned |
@@ -23,6 +24,7 @@ Most ML runtime is spent in a handful of kernels (matmul, softmax, attention). T
 ```bash
 make test           # correctness tests (also: make asan, make tsan)
 make bench          # builds and runs a 512x512 benchmark
+make bench-softmax  # softmax on a 4096x4096 matrix
 make bench N=1024   # bigger size
 ./bin/bench_matmul -n 1024 -r 5 -k ikj   # one kernel, five timed runs
 make roofline       # measure peak FLOP/s and bandwidth, draw results/roofline_*.svg
@@ -41,7 +43,7 @@ Output is CSV: kernel, size, repetitions, best and median time, GFLOPS (from the
 - [x] Packed 6x16 register-blocked AVX2 micro-kernel
 - [x] Multithreading with POSIX threads
 - [x] OpenBLAS baseline and roofline chart (percent of CPU peak)
-- [ ] Softmax kernel
+- [x] Softmax kernel (scalar, online, AVX2 with vectorized exp, multithreaded)
 - [ ] PyTorch profiler trace analyzer
 - [ ] WebGL timeline viewer
 - [ ] CI regression gate (fail PRs that get slower) and results dashboard
@@ -90,3 +92,38 @@ was 89.4 GFLOP/s on one core and 363.8 on four in the same session, which puts
 avx2_packed at 90% and avx2_packed_mt at 81% of peak. The peak probe itself
 varies with the CPU's turbo clock (up to 130.7 GFLOP/s on one core in another
 run); against that, avx2_packed is at 62%.
+
+### Softmax
+
+Row-wise softmax, as in attention. Throughput is GB/s of minimum traffic
+(read x once, write y once), so it compares directly with memory bandwidth.
+Receipts: [1 thread](benchmarks/2026-12-10_4f5d3c9c6459_softmax-1thread-4096.csv),
+[1 vs 4 threads](benchmarks/2026-12-10_4f5d3c9c6459_softmax-mt-512MiB.csv),
+[bandwidth](benchmarks/2026-12-10_4f5d3c9c6459_stream-bandwidth.csv), commit `4f5d3c9`.
+
+| Kernel | Shape | Threads | GB/s |
+|---|---|---|---|
+| 3pass (scalar expf) | 4096 x 4096 | 1 | 1.19 |
+| online (scalar) | 4096 x 4096 | 1 | 1.11 |
+| avx2_3pass | 4096 x 4096 | 1 | 8.60 |
+| avx2_online | 4096 x 4096 | 1 | 4.54 |
+| avx2_3pass | 16384 x 8192 | 1 | 8.63 |
+| avx2_3pass_mt | 16384 x 8192 | 4 | 32.70 |
+
+Triad bandwidth in the same session: 10.9 GB/s on one thread, 38.5 GB/s on four.
+
+What the numbers say:
+- **Scalar softmax is compute-bound, not memory-bound** (1.2 GB/s against
+  11 GB/s available). Library `expf` dominates, and the `fmaxf` max pass is
+  a serial dependency chain that takes as long as the exp pass.
+- **A vectorized exp is the main win** (7.2x): `exp256_ps` evaluates 8 exps
+  per call to within 1.2e-7 relative error (about 1 ulp).
+- **Online softmax is slower here** (4.5 vs 8.6 GB/s): it evaluates exp three
+  times per element to save one pass over data that is already in cache. Its
+  benefit shows up when fused into attention, not as a standalone kernel.
+- **With 4 threads softmax becomes memory-bound**: 32.7 GB/s on a matrix
+  larger than the L3, 85% of the measured triad bandwidth.
+- **Long rows need careful summation.** Summing a 4M-column row into one
+  float lost up to 0.3% accuracy. The scalar kernels now sum in double and
+  the AVX2 kernels sum 1024-column blocks in float and add the blocks in
+  double, keeping the error near 1e-6.
