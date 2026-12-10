@@ -69,7 +69,9 @@ def main() -> int:
     if a.commit:
         rev = git("rev-parse", "--verify", a.commit + "^{commit}")
     else:
-        if git("status", "--porcelain", "--untracked-files=no"):
+        # Receipts are not code, so earlier unsaved runs in benchmarks/ do not
+        # make the tree dirty.
+        if git("status", "--porcelain", "--untracked-files=no", "--", ".", ":!benchmarks"):
             raise SystemExit("uncommitted changes to tracked files: commit first so the "
                              "receipt points at the code that was measured")
         rev = git("rev-parse", "HEAD")
