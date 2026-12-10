@@ -17,3 +17,6 @@ share its hardware with other workloads, so expect about ±15% run-to-run noise.
 | 2026-12-10 | `2369410f72eb` | matmul-4threads | `./bin/bench_matmul -n 1024 -r 7 -k avx2_packed_mt,openblas_mt` | openblas_mt: 557.6 GFLOP/s | [2026-12-10_2369410f72eb_matmul-4threads.csv](2026-12-10_2369410f72eb_matmul-4threads.csv) |
 | 2026-12-10 | `2369410f72eb` | peak-flops | `./bin/peak` | avx512_fma: 658.0 GFLOP/s | [2026-12-10_2369410f72eb_peak-flops.csv](2026-12-10_2369410f72eb_peak-flops.csv) |
 | 2026-12-10 | `4d74e8fb4199` | softmax-avx2-3pass | `./bin/bench_softmax -m 4096 -n 4096 -r 7` | avx2_3pass: 8.6 GB/s | [2026-12-10_4d74e8fb4199_softmax-avx2-3pass.csv](2026-12-10_4d74e8fb4199_softmax-avx2-3pass.csv) |
+| 2026-12-10 | `b887065a99ac` | softmax-1thread-4096 | `./bin/bench_softmax -m 4096 -n 4096 -r 7 -t 1` | avx2_3pass_mt: 8.6 GB/s | [2026-12-10_b887065a99ac_softmax-1thread-4096.csv](2026-12-10_b887065a99ac_softmax-1thread-4096.csv) |
+| 2026-12-10 | `b887065a99ac` | softmax-mt-512MiB | `./bin/bench_softmax -m 16384 -n 8192 -r 5 -k avx2_3pass,avx2_3pass_mt` | avx2_3pass_mt: 32.7 GB/s | [2026-12-10_b887065a99ac_softmax-mt-512MiB.csv](2026-12-10_b887065a99ac_softmax-mt-512MiB.csv) |
+| 2026-12-10 | `b887065a99ac` | stream-bandwidth | `./bin/stream` | triad: 38.5 GB/s | [2026-12-10_b887065a99ac_stream-bandwidth.csv](2026-12-10_b887065a99ac_stream-bandwidth.csv) |
