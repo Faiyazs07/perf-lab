@@ -106,7 +106,7 @@ int main(int argc, char **argv) {
         case 'k': only = optarg; break;
         case 't':
             if (atoi(optarg) < 1) { usage(argv[0]); return 2; }
-            matmul_set_threads(atoi(optarg));
+            pl_set_threads(atoi(optarg));
             break;
         default: usage(argv[0]); return opt == 'h' ? 0 : 2;
         }
@@ -143,7 +143,7 @@ int main(int argc, char **argv) {
     float tol = 1e-6f * n * n + 1e-6f;
     int bad = 0;
     print_machine_info();
-    printf("# threads: %d\n", matmul_threads());
+    printf("# threads: %d\n", pl_threads());
     printf("kernel,n,reps,best_s,median_s,gflops,max_abs_err\n");
     for (const matmul_kernel *k = matmul_kernels; k->name; k++) {
         if (only && !in_list(only, k->name)) continue;
