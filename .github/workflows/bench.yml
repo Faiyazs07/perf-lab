@@ -8,7 +8,7 @@ jobs:
       - name: Install OpenBLAS (baseline kernels)
         run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
       - name: Build
-        run: make CFLAGS="-O2 -Wall -Wextra" bin/bench_matmul
+        run: make CFLAGS="-O2 -Wall -Wextra" bin/bench_matmul bin/bench_softmax
       - name: Test
         run: make CFLAGS="-O2 -Wall -Wextra" test
       - name: Test with sanitizers
@@ -17,9 +17,13 @@ jobs:
         run: |
           sudo sysctl -w vm.mmap_rnd_bits=28
           make asan tsan
-      - name: Run benchmark
-        run: ./bin/bench_matmul -n 256 -r 3 | tee results.csv
+      - name: Run benchmarks
+        run: |
+          ./bin/bench_matmul -n 256 -r 3 | tee results.csv
+          ./bin/bench_softmax -m 1024 -n 1024 -r 3 | tee softmax.csv
       - uses: actions/upload-artifact@v4
         with:
           name: bench-results
-          path: results.csv
+          path: |
+            results.csv
+            softmax.csv
