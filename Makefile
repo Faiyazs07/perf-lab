@@ -13,11 +13,15 @@ KERNEL_SRC += kernels/matmul_blas.c
 DEFS += -DPL_HAVE_BLAS
 LIBS += -lopenblas
 endif
+# Commit the binaries are built from, printed in every benchmark header.
+# "-dirty" marks uncommitted changes: such numbers cannot be reproduced.
+GIT_REV := $(shell git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)$(shell git diff --quiet HEAD -- 2>/dev/null || echo -dirty)
+
 KERNEL_HDR = kernels/matmul.h kernels/alloc.h kernels/tiles.h kernels/threads.h
 
 bin/bench_matmul: kernels/bench_matmul.c kernels/bench_common.h $(KERNEL_SRC) $(KERNEL_HDR)
 	mkdir -p bin
-	$(CC) $(CFLAGS) $(DEFS) -DPL_CFLAGS='"$(CFLAGS)"' -o $@ kernels/bench_matmul.c $(KERNEL_SRC) $(LIBS)
+	$(CC) $(CFLAGS) $(DEFS) -DPL_CFLAGS='"$(CFLAGS)"' -DPL_COMMIT='"$(GIT_REV)"' -o $@ kernels/bench_matmul.c $(KERNEL_SRC) $(LIBS)
 
 bin/test_matmul: tests/test_matmul.c $(KERNEL_SRC) $(KERNEL_HDR)
 	mkdir -p bin
