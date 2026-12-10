@@ -17,6 +17,9 @@ int softmax_avx2_available(void);
 void softmax_avx2_3pass(int rows, int cols, const float *x, float *y);
 void softmax_avx2_online(int rows, int cols, const float *x, float *y);
 
+/* kernels/softmax_mt.c: rows split across pl_threads() threads. */
+void softmax_avx2_3pass_mt(int rows, int cols, const float *x, float *y);
+
 typedef struct {
     const char *name;
     softmax_fn fn;

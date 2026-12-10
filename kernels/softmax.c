@@ -58,5 +58,6 @@ const softmax_kernel softmax_kernels[] = {
     {"online", softmax_online, 0},
     {"avx2_3pass", softmax_avx2_3pass, softmax_avx2_available},
     {"avx2_online", softmax_avx2_online, softmax_avx2_available},
+    {"avx2_3pass_mt", softmax_avx2_3pass_mt, softmax_avx2_available},
     {0, 0, 0},
 };
