@@ -1,0 +1,13 @@
+# commit: 28452f0fecc0228aa1736d3a19124219c0406bad
+# subject: kernels: add AVX2/FMA blocked matmul
+# recorded: 2026-12-10T22:16:28+00:00
+# command: ./bin/bench_matmul -n 1024 -r 5
+# cpu: Intel(R) Xeon(R) Processor @ 2.10GHz
+# online_cpus: 4
+# compiler: 13.3.0
+# cflags: -O2 -march=native -Wall -Wextra
+kernel,n,reps,best_s,median_s,gflops,max_abs_err
+naive,1024,5,3.173418,3.289594,0.677,9.16e-05
+ikj,1024,5,0.420683,0.430390,5.105,0.00e+00
+blocked,1024,5,0.463527,0.466931,4.633,0.00e+00
+avx2_blocked,1024,5,0.089421,0.091882,24.015,0.00e+00

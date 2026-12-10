@@ -1,0 +1,14 @@
+# commit: a94bb67e2eca7522fd201a0ea365b51986dcb7c8
+# subject: kernels: add packed AVX2 matmul with a 6x16 register micro-kernel
+# recorded: 2026-12-10T22:16:57+00:00
+# command: ./bin/bench_matmul -n 1024 -r 5
+# cpu: Intel(R) Xeon(R) Processor @ 2.10GHz
+# online_cpus: 4
+# compiler: 13.3.0
+# cflags: -O2 -march=native -Wall -Wextra
+kernel,n,reps,best_s,median_s,gflops,max_abs_err
+naive,1024,5,3.584810,3.643609,0.599,9.16e-05
+ikj,1024,5,0.411055,0.414884,5.224,0.00e+00
+blocked,1024,5,0.488876,0.501407,4.393,0.00e+00
+avx2_blocked,1024,5,0.072402,0.074413,29.660,0.00e+00
+avx2_packed,1024,5,0.027710,0.028229,77.500,5.80e-04

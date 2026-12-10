@@ -1,0 +1,18 @@
+# commit: 6b4dbef68dbc0f9e331e87a604caafa59d6df2a5
+# subject: kernels: add OpenBLAS sgemm as an optional baseline
+# recorded: 2026-12-10T22:18:17+00:00
+# command: ./bin/bench_matmul -n 1024 -r 5
+# cpu: Intel(R) Xeon(R) Processor @ 2.10GHz
+# online_cpus: 4
+# compiler: 13.3.0
+# cflags: -O2 -march=native -Wall -Wextra
+# threads: 4
+kernel,n,reps,best_s,median_s,gflops,max_abs_err
+naive,1024,5,3.649423,3.673912,0.588,9.16e-05
+ikj,1024,5,0.412457,0.415027,5.207,0.00e+00
+blocked,1024,5,0.521565,0.527612,4.117,0.00e+00
+avx2_blocked,1024,5,0.088013,0.090538,24.400,0.00e+00
+avx2_packed,1024,5,0.027105,0.027497,79.229,5.80e-04
+avx2_packed_mt,1024,5,0.008163,0.010022,263.087,5.80e-04
+openblas,1024,5,0.014551,0.014862,147.583,5.80e-04
+openblas_mt,1024,5,0.003870,0.004302,554.937,5.80e-04

@@ -1,0 +1,15 @@
+# commit: 25b92e440adcf5e710c5a179ef96c08cd5b8daa1
+# subject: kernels: add multithreaded packed matmul using POSIX threads
+# recorded: 2026-12-10T22:17:47+00:00
+# command: ./bin/bench_matmul -n 1024 -r 5
+# cpu: Intel(R) Xeon(R) Processor @ 2.10GHz
+# online_cpus: 4
+# compiler: 13.3.0
+# cflags: -O2 -march=native -Wall -Wextra
+kernel,n,reps,best_s,median_s,gflops,max_abs_err
+naive,1024,5,2.868946,2.905822,0.749,9.16e-05
+ikj,1024,5,0.439544,0.455611,4.886,0.00e+00
+blocked,1024,5,0.465888,0.469102,4.609,0.00e+00
+avx2_blocked,1024,5,0.072822,0.074116,29.490,0.00e+00
+avx2_packed,1024,5,0.026865,0.026973,79.937,5.80e-04
+avx2_packed_mt,1024,5,0.007278,0.007361,295.058,5.80e-04

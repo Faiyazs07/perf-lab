@@ -1,0 +1,14 @@
+# commit: e26b60efbcebab119eefe9d2439b6ce2bc63d835
+# subject: kernels: change avx2_packed default MC from 96 to 48
+# recorded: 2026-12-10T22:17:22+00:00
+# command: ./bin/bench_matmul -n 1024 -r 5
+# cpu: Intel(R) Xeon(R) Processor @ 2.10GHz
+# online_cpus: 4
+# compiler: 13.3.0
+# cflags: -O2 -march=native -Wall -Wextra
+kernel,n,reps,best_s,median_s,gflops,max_abs_err
+naive,1024,5,2.912887,2.935424,0.737,9.16e-05
+ikj,1024,5,0.439103,0.441011,4.891,0.00e+00
+blocked,1024,5,0.525497,0.532573,4.087,0.00e+00
+avx2_blocked,1024,5,0.073284,0.075112,29.304,0.00e+00
+avx2_packed,1024,5,0.027628,0.028045,77.730,5.80e-04

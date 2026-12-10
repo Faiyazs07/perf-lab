@@ -1,0 +1,12 @@
+# commit: d44f73add169de6239fef31af170213efe441d63
+# subject: kernels: add cache-blocked matmul
+# recorded: 2026-12-10T22:16:01+00:00
+# command: ./bin/bench_matmul -n 1024 -r 5
+# cpu: Intel(R) Xeon(R) Processor @ 2.10GHz
+# online_cpus: 4
+# compiler: 13.3.0
+# cflags: -O2 -march=native -Wall -Wextra
+kernel,n,reps,best_s,median_s,gflops,max_abs_err
+naive,1024,5,3.760345,3.853717,0.571,0.00e+00
+ikj,1024,5,0.438611,0.456940,4.896,9.16e-05
+blocked,1024,5,0.469626,0.474828,4.573,9.16e-05

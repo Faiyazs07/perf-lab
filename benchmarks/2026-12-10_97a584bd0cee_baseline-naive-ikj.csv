@@ -1,0 +1,7 @@
+# commit: 97a584bd0cee99c8846cac3a668a50e5b1b4597c
+# subject: Initial commit
+# recorded: 2026-12-10T22:15:27+00:00
+# command: ./bin/bench_matmul 1024 5
+kernel,n,seconds,gflops,max_abs_err
+naive,1024,3.450592,0.622,0.00e+00
+ikj,1024,0.434813,4.939,9.16e-05
