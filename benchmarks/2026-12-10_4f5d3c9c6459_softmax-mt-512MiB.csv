@@ -1,0 +1,12 @@
+# commit: 4f5d3c9c6459ffd888ad22b58a18c45b78151c9c
+# subject: kernels: add multithreaded AVX2 softmax
+# recorded: 2026-12-10T22:28:47+00:00
+# command: ./bin/bench_softmax -m 16384 -n 8192 -r 5 -k avx2_3pass,avx2_3pass_mt
+# cpu: Intel(R) Xeon(R) Processor @ 2.10GHz
+# online_cpus: 4
+# compiler: 13.3.0
+# cflags: -O2 -march=native -Wall -Wextra
+# threads: 4
+kernel,rows,cols,reps,best_s,median_s,gb_per_s,max_rel_err
+avx2_3pass,16384,8192,5,0.124398,0.127552,8.63,4.17e-07
+avx2_3pass_mt,16384,8192,5,0.032838,0.034016,32.70,4.17e-07

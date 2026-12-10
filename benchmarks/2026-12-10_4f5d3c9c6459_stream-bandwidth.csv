@@ -1,0 +1,7 @@
+# commit: 4f5d3c9c6459ffd888ad22b58a18c45b78151c9c
+# subject: kernels: add multithreaded AVX2 softmax
+# recorded: 2026-12-10T22:28:51+00:00
+# command: ./bin/stream
+test,threads,mib_per_array,gb_per_s
+triad,1,1024,10.9
+triad,4,1024,38.5
