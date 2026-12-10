@@ -4,19 +4,24 @@
 #include "softmax.h"
 
 /* Three passes over each row: find the max, write exp(x - max) and sum it,
- * then scale by 1/sum. Reads the row twice and writes it twice. */
+ * then scale by 1/sum. Reads the row twice and writes it twice.
+ *
+ * The sums in this file are accumulated in double: adding millions of
+ * floats into one float sum loses about 3e-3 relative accuracy on a 4M-column
+ * row (measured by tests/test_softmax.c). The extra cost is negligible next
+ * to expf. */
 void softmax_3pass(int rows, int cols, const float *x, float *y) {
     for (int r = 0; r < rows; r++) {
         const float *xr = x + (size_t)r * cols;
         float *yr = y + (size_t)r * cols;
         float m = -INFINITY;
         for (int j = 0; j < cols; j++) m = fmaxf(m, xr[j]);
-        float sum = 0.0f;
+        double sum = 0.0;
         for (int j = 0; j < cols; j++) {
             yr[j] = expf(xr[j] - m);
             sum += yr[j];
         }
-        float inv = 1.0f / sum;
+        float inv = (float)(1.0 / sum);
         for (int j = 0; j < cols; j++) yr[j] *= inv;
     }
 }
@@ -31,18 +36,19 @@ void softmax_online(int rows, int cols, const float *x, float *y) {
     for (int r = 0; r < rows; r++) {
         const float *xr = x + (size_t)r * cols;
         float *yr = y + (size_t)r * cols;
-        float m = -INFINITY, d = 0.0f;
+        float m = -INFINITY;
+        double d = 0.0;
         for (int j = 0; j < cols; j++) {
             float v = xr[j];
             if (v > m) {
                 /* exp(-inf - finite) = 0 handles the first finite value. */
-                d = d * expf(m - v) + 1.0f;
+                d = d * expf(m - v) + 1.0;
                 m = v;
             } else {
                 d += expf(v - m);
             }
         }
-        float inv = 1.0f / d;
+        float inv = (float)(1.0 / d);
         for (int j = 0; j < cols; j++) yr[j] = expf(xr[j] - m) * inv;
     }
 }

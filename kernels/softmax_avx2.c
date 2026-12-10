@@ -7,6 +7,12 @@
 
 #define AVX2 __attribute__((target("avx2,fma")))
 
+/* Sums are accumulated in float vectors over at most SUM_BLOCK columns and
+ * then added into a double. One float sum over a 4M-column row loses about
+ * 4e-4 relative accuracy even split over 8 lanes; blocks of 1024 keep it
+ * near float rounding. SUM_BLOCK must be a multiple of 8. */
+#define SUM_BLOCK 1024
+
 int softmax_avx2_available(void) {
     __builtin_cpu_init();
     return __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
@@ -51,17 +57,24 @@ AVX2 void softmax_avx2_3pass(int rows, int cols, const float *x, float *y) {
         const float *xr = x + (size_t)r * cols;
         float *yr = y + (size_t)r * cols;
         float m = row_max(xr, cols);
-        __m256 vm = _mm256_set1_ps(m), vs = _mm256_setzero_ps();
+        __m256 vm = _mm256_set1_ps(m);
+        double sum = 0.0;
         int j = 0;
-        for (; j + 8 <= cols; j += 8) {
-            __m256 e = exp256_ps(_mm256_sub_ps(_mm256_loadu_ps(xr + j), vm));
-            _mm256_storeu_ps(yr + j, e);
-            vs = _mm256_add_ps(vs, e);
+        /* Blocked summation: a float vector sum over at most SUM_BLOCK
+         * columns, folded into a double after each block. */
+        while (j + 8 <= cols) {
+            int end = j + SUM_BLOCK < cols ? j + SUM_BLOCK : cols;
+            __m256 vs = _mm256_setzero_ps();
+            for (; j + 8 <= end; j += 8) {
+                __m256 e = exp256_ps(_mm256_sub_ps(_mm256_loadu_ps(xr + j), vm));
+                _mm256_storeu_ps(yr + j, e);
+                vs = _mm256_add_ps(vs, e);
+            }
+            sum += hsum(vs);
         }
-        float sum = hsum(vs);
         for (; j < cols; j++) sum += (yr[j] = expf(xr[j] - m));
-        __m256 vinv = _mm256_set1_ps(1.0f / sum);
-        float inv = 1.0f / sum;
+        float inv = (float)(1.0 / sum);
+        __m256 vinv = _mm256_set1_ps(inv);
         j = 0;
         for (; j + 8 <= cols; j += 8) _mm256_storeu_ps(yr + j, _mm256_mul_ps(_mm256_loadu_ps(yr + j), vinv));
         for (; j < cols; j++) yr[j] *= inv;
@@ -91,40 +104,50 @@ AVX2 void softmax_avx2_online(int rows, int cols, const float *x, float *y) {
     for (int r = 0; r < rows; r++) {
         const float *xr = x + (size_t)r * cols;
         float *yr = y + (size_t)r * cols;
-        __m256 vm = ninf, vd = _mm256_setzero_ps();
+        /* Row state (M, D) in double; each block of SUM_BLOCK columns is
+         * reduced to its own (m, d) and merged in, like the tiles of
+         * FlashAttention. */
+        float M = -INFINITY;
+        double D = 0.0;
         int j = 0;
-        for (; j + 8 <= cols; j += 8) {
-            __m256 v = _mm256_loadu_ps(xr + j);
-            __m256 mn = _mm256_max_ps(vm, v);
-            __m256 scale = _mm256_blendv_ps(exp256_ps(_mm256_sub_ps(vm, mn)), one,
-                                            _mm256_cmp_ps(vm, mn, _CMP_EQ_OQ));
-            __m256 term = _mm256_andnot_ps(_mm256_cmp_ps(v, ninf, _CMP_EQ_OQ),
-                                           exp256_ps(_mm256_sub_ps(v, mn)));
-            vd = _mm256_fmadd_ps(vd, scale, term);
-            vm = mn;
+        while (j + 8 <= cols) {
+            int end = j + SUM_BLOCK < cols ? j + SUM_BLOCK : cols;
+            __m256 vm = ninf, vd = _mm256_setzero_ps();
+            for (; j + 8 <= end; j += 8) {
+                __m256 v = _mm256_loadu_ps(xr + j);
+                __m256 mn = _mm256_max_ps(vm, v);
+                __m256 scale = _mm256_blendv_ps(exp256_ps(_mm256_sub_ps(vm, mn)), one,
+                                                _mm256_cmp_ps(vm, mn, _CMP_EQ_OQ));
+                __m256 term = _mm256_andnot_ps(_mm256_cmp_ps(v, ninf, _CMP_EQ_OQ),
+                                               exp256_ps(_mm256_sub_ps(v, mn)));
+                vd = _mm256_fmadd_ps(vd, scale, term);
+                vm = mn;
+            }
+            /* Merge the block's 8 lanes into the row state. */
+            float ml[8], dl[8], bm = M;
+            _mm256_storeu_ps(ml, vm);
+            _mm256_storeu_ps(dl, vd);
+            for (int i = 0; i < 8; i++) bm = ml[i] > bm ? ml[i] : bm;
+            if (bm != M) D *= expf(M - bm); /* M = -inf gives 0, and D is 0 then */
+            for (int i = 0; i < 8; i++)
+                if (dl[i] != 0.0f) D += dl[i] * (ml[i] == bm ? 1.0f : expf(ml[i] - bm));
+            M = bm;
         }
-        /* Merge lanes. */
-        float ml[8], dl[8], m = -INFINITY, d = 0.0f;
-        _mm256_storeu_ps(ml, vm);
-        _mm256_storeu_ps(dl, vd);
-        for (int i = 0; i < 8; i++) m = ml[i] > m ? ml[i] : m;
-        for (int i = 0; i < 8; i++)
-            if (dl[i] != 0.0f) d += dl[i] * (ml[i] == m ? 1.0f : expf(ml[i] - m));
         /* Scalar tail: same update as softmax_online. */
         for (; j < cols; j++) {
             float v = xr[j];
-            if (v > m) {
-                d = d * (m == -INFINITY ? 0.0f : expf(m - v)) + 1.0f;
-                m = v;
+            if (v > M) {
+                D = D * (M == -INFINITY ? 0.0f : expf(M - v)) + 1.0;
+                M = v;
             } else if (v != -INFINITY) {
-                d += expf(v - m);
+                D += expf(v - M);
             }
         }
-        float inv = 1.0f / d;
-        __m256 vmax = _mm256_set1_ps(m), vinv = _mm256_set1_ps(inv);
+        float inv = (float)(1.0 / D);
+        __m256 vmax = _mm256_set1_ps(M), vinv = _mm256_set1_ps(inv);
         j = 0;
         for (; j + 8 <= cols; j += 8)
             _mm256_storeu_ps(yr + j, _mm256_mul_ps(exp256_ps(_mm256_sub_ps(_mm256_loadu_ps(xr + j), vmax)), vinv));
-        for (; j < cols; j++) yr[j] = expf(xr[j] - m) * inv;
+        for (; j < cols; j++) yr[j] = expf(xr[j] - M) * inv;
     }
 }

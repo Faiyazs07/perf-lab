@@ -20,8 +20,10 @@ static void reference(int rows, int cols, const float *x, double *y) {
 
 static float uniform(float lo, float hi) { return lo + (hi - lo) * (rand() / (float)RAND_MAX); }
 
-/* Relative error per element, with a small absolute floor so outputs that
- * underflow toward 0 are not judged on their relative error. */
+/* Relative error per element. Outputs whose reference is below 1e-30
+ * (underflow, or exactly 0 for -inf inputs) are judged by absolute error
+ * instead; a fixed absolute floor would hide real errors on long rows, where
+ * every output is tiny (about 2e-7 at 4M columns). */
 static int check(const softmax_kernel *k, const char *what, int rows, int cols, const float *x) {
     size_t n = (size_t)rows * cols;
     float *y = pl_alloc_floats(n);
@@ -30,8 +32,7 @@ static int check(const softmax_kernel *k, const char *what, int rows, int cols, 
     k->fn(rows, cols, x, y);
     double worst = 0.0, tol = 1e-5;
     for (size_t i = 0; i < n; i++) {
-        double e = fabs(y[i] - ref[i]) / fmax(ref[i], 1e-30);
-        if (fabs(y[i] - ref[i]) < 1e-12) e = 0.0;
+        double e = ref[i] >= 1e-30 ? fabs(y[i] - ref[i]) / ref[i] : fabs(y[i] - ref[i]);
         if (!(e <= worst)) worst = e; /* also catches NaN */
     }
     int ok = worst <= tol;
@@ -43,7 +44,7 @@ static int check(const softmax_kernel *k, const char *what, int rows, int cols, 
 }
 
 int main(void) {
-    int shapes[][2] = {{1, 1}, {3, 7}, {4, 8}, {5, 33}, {8, 128}, {2, 1000}, {16, 4096}};
+    int shapes[][2] = {{1, 1}, {3, 7}, {4, 8}, {5, 33}, {8, 128}, {2, 1000}, {16, 4096}, {1, 4194304}};
     int failed = 0;
     srand(3);
     for (const softmax_kernel *k = softmax_kernels; k->name; k++) {
