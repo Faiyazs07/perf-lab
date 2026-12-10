@@ -41,6 +41,14 @@ bin/test_softmax: tests/test_softmax.c $(SOFTMAX_SRC) $(SOFTMAX_HDR)
 	mkdir -p bin
 	$(CC) $(CFLAGS) -Ikernels -o $@ tests/test_softmax.c $(SOFTMAX_SRC) -lm -lpthread
 
+bin/bench_softmax: kernels/bench_softmax.c kernels/bench_common.h $(SOFTMAX_SRC) $(SOFTMAX_HDR)
+	mkdir -p bin
+	$(CC) $(CFLAGS) -DPL_CFLAGS='"$(CFLAGS)"' -DPL_COMMIT='"$(GIT_REV)"' -Ikernels -o $@ \
+		kernels/bench_softmax.c $(SOFTMAX_SRC) -lm -lpthread
+
+bench-softmax: bin/bench_softmax
+	./bin/bench_softmax
+
 bin/peak: kernels/peak.c
 	mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ kernels/peak.c -lpthread
@@ -115,4 +123,4 @@ tsan: bin/test_matmul_tsan bin/test_softmax_tsan
 clean:
 	rm -rf bin
 
-.PHONY: bench peak stream roofline test asan tsan clean
+.PHONY: bench bench-softmax peak stream roofline test asan tsan clean
