@@ -53,6 +53,16 @@ bin/bench_softmax: kernels/bench_softmax.c kernels/bench_common.h $(SOFTMAX_SRC)
 bench-softmax: bin/bench_softmax
 	./bin/bench_softmax
 
+# Shared library with every kernel and the by-name API, for the Python
+# bindings in bench/. -fPIC is needed for a shared object; the kernels
+# are otherwise built exactly as for the benchmarks.
+LIB_SRC = $(sort $(KERNEL_SRC) $(SOFTMAX_SRC)) kernels/api.c
+bin/libperflab.so: $(LIB_SRC) $(KERNEL_HDR) $(SOFTMAX_HDR) kernels/api.h
+	mkdir -p bin
+	$(CC) $(CFLAGS) $(DEFS) -fPIC -shared -Ikernels -o $@ $(LIB_SRC) $(LIBS)
+
+lib: bin/libperflab.so
+
 bin/peak: kernels/peak.c
 	mkdir -p bin
 	$(CC) $(CFLAGS) -o $@ kernels/peak.c -lpthread
@@ -128,4 +138,4 @@ tsan: bin/test_matmul_tsan bin/test_softmax_tsan
 clean:
 	rm -rf bin
 
-.PHONY: bench bench-softmax peak stream roofline test asan tsan clean
+.PHONY: lib bench bench-softmax peak stream roofline test asan tsan clean
