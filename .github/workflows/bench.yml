@@ -11,6 +11,11 @@ jobs:
         run: make CFLAGS="-O2 -Wall -Wextra" bin/bench_matmul bin/bench_softmax
       - name: Test
         run: make CFLAGS="-O2 -Wall -Wextra" test
+      - name: Test Python bindings
+        run: |
+          make CFLAGS="-O2 -Wall -Wextra" lib
+          pip install numpy pytest
+          cd bench && python -m pytest -q
       - name: Test with sanitizers
         # TSan cannot start with the runner's default 32-bit mmap randomization
         # ("unexpected memory mapping"); 28 bits is within its supported range.
