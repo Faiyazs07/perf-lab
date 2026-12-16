@@ -22,3 +22,4 @@ share its hardware with other workloads, so expect about ±15% run-to-run noise.
 | 2026-12-10 | `b887065a99ac` | stream-bandwidth | `./bin/stream` | triad: 38.5 GB/s | [2026-12-10_b887065a99ac_stream-bandwidth.csv](2026-12-10_b887065a99ac_stream-bandwidth.csv) |
 | 2026-12-16 | `91394be510bf` | vs-numpy-torch-run1 | `python3 bench/compare.py` | matmul torch: 443.5 GFLOP/s; softmax perflab:avx2_3pass_mt: 14.3 GB/s | [2026-12-16_91394be510bf_vs-numpy-torch-run1.csv](2026-12-16_91394be510bf_vs-numpy-torch-run1.csv) |
 | 2026-12-16 | `91394be510bf` | vs-numpy-torch-run2 | `python3 bench/compare.py` | matmul torch: 551.5 GFLOP/s; softmax perflab:avx2_3pass_mt: 18.3 GB/s | [2026-12-16_91394be510bf_vs-numpy-torch-run2.csv](2026-12-16_91394be510bf_vs-numpy-torch-run2.csv) |
+| 2026-12-16 | `1d46b6a5dd41` | trace-corpus-60 | `python3 analyzer/scripts/corpus.py traces` |  | [2026-12-16_1d46b6a5dd41_trace-corpus-60.csv](2026-12-16_1d46b6a5dd41_trace-corpus-60.csv) |
