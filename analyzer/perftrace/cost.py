@@ -107,13 +107,13 @@ def _linear(op: Op) -> Cost | None:  # linear(x, W[out, in], bias)
     return Cost(2.0 * rows * in_f * out_f, nbytes)
 
 
-def _conv2d(op: Op) -> Cost | None:
+def _conv2d(op: Op, stride_at: int = 3, padding_at: int = 4) -> Cost | None:
     # conv2d / convolution / _convolution(input, weight, bias, stride, padding, dilation, ...)
     d = op.input_dims
     if len(d) < 2 or len(d[0]) != 4 or len(d[1]) != 4:
         return None
     (n, c, h, w), (k, cg, r, s) = d[0], d[1]
-    stride, padding, dilation = (_concrete(op, i) for i in (3, 4, 5))
+    stride, padding, dilation = (_concrete(op, i) for i in (stride_at, padding_at, 5))
     stride, padding, dilation = stride or [1, 1], padding or [0, 0], dilation or [1, 1]
     if isinstance(padding, str):  # padding="same" / "valid" are not handled
         return None
@@ -131,6 +131,59 @@ def _conv2d(op: Op) -> Cost | None:
     return Cost(flops, nbytes)
 
 
+def _mkldnn_conv(op: Op) -> Cost | None:
+    # mkldnn_convolution(input, weight, bias, padding, stride, dilation, groups):
+    # padding comes before stride, unlike aten::conv2d.
+    return _conv2d(op, stride_at=4, padding_at=3)
+
+
+def _elementwise(flops_per_elem: float, reads: int):
+    """Ops that touch every element of input 0 and write a same-sized output.
+
+    `reads` is how many same-shaped tensors are read (2 for add(a, b)); a
+    smaller second operand, e.g. a broadcast bias, is counted at its own size.
+    """
+    def est(op: Op) -> Cost | None:
+        d = op.input_dims
+        if not d or not d[0]:
+            return None
+        n = _numel(d[0])
+        size = _elem_bytes(op)
+        read = n * size + sum(_tensor_bytes(op, i) for i in range(1, reads))
+        return Cost(flops_per_elem * n, read + n * size)
+    return est
+
+
+def _reduce(op: Op) -> Cost | None:
+    """Reductions and pools: read the input once, write a much smaller output."""
+    d = op.input_dims
+    if not d or not d[0]:
+        return None
+    n = _numel(d[0])
+    return Cost(float(n), n * _elem_bytes(op))
+
+
+def _max_pool2d(op: Op) -> Cost | None:
+    # max_pool2d(input, kernel, stride, padding, dilation, ceil_mode)
+    d = op.input_dims
+    if not d or len(d[0]) != 4:
+        return None
+    n, c, h, w = d[0]
+    kernel = _concrete(op, 1) or [1, 1]
+    stride = _concrete(op, 2) or kernel
+    padding = _concrete(op, 3) or [0, 0]
+    if len(kernel) == 1: kernel = kernel * 2
+    if len(stride) == 1: stride = stride * 2
+    if len(padding) == 1: padding = padding * 2
+    ho = (h + 2 * padding[0] - kernel[0]) // stride[0] + 1
+    wo = (w + 2 * padding[1] - kernel[1]) // stride[1] + 1
+    if ho <= 0 or wo <= 0:
+        return None
+    size = _elem_bytes(op)
+    out = n * c * ho * wo
+    return Cost(float(out * kernel[0] * kernel[1]), (n * c * h * w + out) * size)
+
+
 ESTIMATORS: dict[str, Callable[[Op], Cost | None]] = {
     "aten::mm": _mm,
     "aten::bmm": _mm,
@@ -141,6 +194,35 @@ ESTIMATORS: dict[str, Callable[[Op], Cost | None]] = {
     "aten::conv2d": _conv2d,
     "aten::convolution": _conv2d,
     "aten::_convolution": _conv2d,
+    "aten::mkldnn_convolution": _mkldnn_conv,
+    # Elementwise. FLOPs per element are nominal (1 for an add or compare);
+    # transcendental ops cost more instructions, which the trace can't tell us.
+    "aten::relu": _elementwise(1, 1),
+    "aten::relu_": _elementwise(1, 1),
+    "aten::clamp_min_": _elementwise(1, 1),
+    "aten::gelu": _elementwise(8, 1),
+    "aten::tanh": _elementwise(8, 1),
+    "aten::sigmoid": _elementwise(4, 1),
+    "aten::add": _elementwise(1, 2),
+    "aten::add_": _elementwise(1, 2),
+    "aten::sub": _elementwise(1, 2),
+    "aten::mul": _elementwise(1, 2),
+    "aten::mul_": _elementwise(1, 2),
+    "aten::div": _elementwise(1, 2),
+    "aten::div_": _elementwise(1, 2),
+    "aten::dropout": _elementwise(1, 1),
+    # Normalisation: read input (+ small params), write output, ~a few FLOPs each.
+    "aten::batch_norm": _elementwise(2, 1),
+    "aten::native_batch_norm": _elementwise(2, 1),
+    "aten::layer_norm": _elementwise(5, 1),
+    "aten::native_layer_norm": _elementwise(5, 1),
+    "aten::softmax": _elementwise(4, 1),
+    "aten::_softmax": _elementwise(4, 1),
+    "aten::max_pool2d": _max_pool2d,
+    "aten::max_pool2d_with_indices": _max_pool2d,
+    "aten::mean": _reduce,
+    "aten::sum": _reduce,
+    "aten::adaptive_avg_pool2d": _reduce,
 }
 
 
