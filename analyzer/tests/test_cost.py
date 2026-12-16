@@ -68,3 +68,27 @@ def test_real_trace_conv_matches_formula():
     t = perftrace.load("tests/fixtures/tiny_cnn.json")
     conv = t.roots[0]  # 1x3x16x16, 8x3x3x3, padding 1
     assert estimate(conv).flops == 2 * 8 * 16 * 16 * 3 * 3 * 3
+
+
+def test_mkldnn_conv_reads_padding_before_stride():
+    dims = [[1, 3, 224, 224], [64, 3, 7, 7], [], [], [], [], []]
+    a = estimate(op("aten::conv2d", dims, concrete=["", "", "", "[2, 2]", "[3, 3]", "[1, 1]", "1"]))
+    b = estimate(op("aten::mkldnn_convolution", dims,
+                    concrete=["", "", "", "[3, 3]", "[2, 2]", "[1, 1]", "1"]))
+    assert a.flops == b.flops
+
+
+def test_elementwise_and_broadcast_operand():
+    c = estimate(op("aten::add", [[4, 1024], [4, 1024], []]))
+    assert (c.flops, c.bytes) == (4096, 3 * 4096 * 4)
+    c = estimate(op("aten::add", [[4, 1024], [1024], []]))  # broadcast bias
+    assert c.bytes == (2 * 4096 + 1024) * 4
+    assert estimate(op("aten::relu_", [[10, 10]])).intensity == pytest.approx(1 / 8)
+
+
+def test_max_pool_output_size():
+    # ResNet: 1x64x112x112, 3x3 kernel, stride 2, padding 1 -> 56x56.
+    c = estimate(op("aten::max_pool2d", [[1, 64, 112, 112], [], [], [], [], []],
+                    concrete=["", "[3, 3]", "[2, 2]", "[1, 1]", "[1, 1]", "False"]))
+    assert c.flops == 64 * 56 * 56 * 9
+    assert c.bytes == 4 * 64 * (112 * 112 + 56 * 56)
