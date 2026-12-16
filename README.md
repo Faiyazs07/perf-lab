@@ -16,7 +16,7 @@ Most ML runtime is spent in a handful of kernels (matmul, softmax, attention). T
 | `benchmarks/` | Saved benchmark receipts: CSV + the commit that produced it | ongoing |
 | `scripts/` | Size sweeps, tile-size tuning, thread scaling, roofline chart | done for matmul |
 | `bench/` | Python bindings (ctypes) for every kernel, pytest suite, comparison with NumPy and PyTorch | done |
-| `analyzer/` | Parses PyTorch profiler traces, flags idle gaps and memory-bound ops, WebGL timeline | planned |
+| `analyzer/` | `perftrace`: parses PyTorch profiler traces, flags idle gaps and memory-bound ops | working; WebGL timeline planned |
 | `.github/workflows/` | Builds, tests (plus ASan/UBSan and TSan) and benchmarks on every push and PR | regression gate planned |
 
 ## Quick start
@@ -59,7 +59,7 @@ Output is CSV: kernel, size, repetitions, best and median time, GFLOPS (from the
 - [x] Multithreading with POSIX threads
 - [x] OpenBLAS baseline and roofline chart (percent of CPU peak)
 - [x] Softmax kernel (scalar, online, AVX2 with vectorized exp, multithreaded)
-- [ ] PyTorch profiler trace analyzer
+- [x] PyTorch profiler trace analyzer
 - [ ] WebGL timeline viewer
 - [ ] CI regression gate (fail PRs that get slower) and results dashboard
 
@@ -169,3 +169,51 @@ PyTorch do.
   and 9-12x faster than the NumPy expression.
 - Multithreaded results vary by up to 35% between runs on this shared
   machine; single-threaded results agree within 4%.
+
+### Trace analyzer: 60 PyTorch traces
+
+`analyzer/` reads a PyTorch profiler trace, rebuilds the call tree, and reports
+where time goes, the idle gaps between operators, and which operators are
+memory-bound. The trace has input shapes but no FLOP counts, so FLOPs and
+bytes are estimated per operator from the shapes, then compared with the
+roofline measured on this machine (peak FLOP/s and STREAM bandwidth from the
+receipts).
+
+```
+pip install -e analyzer
+perftrace trace.json --receipts benchmarks --threads 4
+python3 analyzer/scripts/capture.py --out traces      # 10 models x 6 configs
+python3 analyzer/scripts/corpus.py traces             # one CSV row per trace
+```
+
+The corpus is ten open-source architectures (ResNet-18/50, MobileNetV3-Small,
+EfficientNet-B0, ConvNeXt-T, ViT-B/16, BERT-base, DistilBERT, GPT-2, T5-small)
+at batch 1, 4 and 16 on 1 and 4 threads: 60 traces, each of 3 inference
+iterations after 3 warm-up runs. Weights are random because pretrained
+checkpoints can't be downloaded here. The operators and shapes are the same.
+Summary receipt:
+[`trace-corpus-60`](benchmarks/2026-12-16_b6c25507559f_trace-corpus-60.csv).
+
+What it found:
+
+- **Transformers are matmul-bound; mobile CNNs are memory-bound.** In BERT and
+  DistilBERT, `addmm` takes 83-89% of operator self time and only 3-7% of
+  classified time is memory-bound. MobileNetV3 (depthwise convolutions) is
+  81-100% memory-bound, and EfficientNet-B0 is 71-80%.
+- **The memory-bound op differs by model.** It is `max_pool2d` or
+  `batch_norm` in ResNets, `gelu` in BERT and ViT, and `mul` in GPT-2 (its
+  GELU is written as elementwise multiplies). These are the fusion candidates.
+- **EfficientNet-B0 on 1 thread at batch 1 and 4 hits `_slow_conv2d_forward`**,
+  PyTorch's fallback convolution path, as its top operator. On 4 threads and
+  at batch 16 the same model uses oneDNN. This is not explained yet.
+- **Warm-up matters for idle time.** A single cold ResNet-18 forward was 23%
+  idle, with a 5 ms gap after `max_pool2d`. After warm-up the gap is gone and
+  idle time is 3-7%. The exception is batch 16 on 4 threads, at 25%, which
+  hasn't been rerun to rule out noise.
+- Small models are dispatch-bound: MobileNetV3 at batch 1 is ~20% idle, and
+  4 threads are no faster than 1 (10.6 vs 9.6 ms).
+
+Limits: FLOP and byte counts are estimates (minimum traffic, nominal FLOPs per
+elementwise op). Only operators with an estimator are classified. Timings come
+from one capture on a shared 4-vCPU machine.
+
