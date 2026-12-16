@@ -72,3 +72,30 @@ def test_threaded_kernel_with_explicit_threads(t):
         np.testing.assert_allclose(perflab.matmul(a, a, "avx2_packed_mt"), a @ a, atol=1e-4)
     finally:
         perflab.set_threads(0)
+
+
+def test_out_parameter():
+    a = RNG.uniform(-1, 1, (32, 32)).astype(np.float32)
+    out = np.empty((32, 32), np.float32)
+    assert perflab.matmul(a, a, "ikj", out=out) is out
+    np.testing.assert_allclose(out, a @ a, atol=1e-4)
+    with pytest.raises(ValueError):
+        perflab.matmul(a, a, "ikj", out=a)  # aliases an input
+    with pytest.raises(ValueError):
+        perflab.matmul(a, a, "ikj", out=np.empty((32, 32), np.float64))
+
+    x = RNG.uniform(-5, 5, (4, 50)).astype(np.float32)
+    expected = perflab.softmax(x, "3pass")
+    assert perflab.softmax(x, "3pass", out=x) is x  # in place is allowed
+    np.testing.assert_array_equal(x, expected)
+    with pytest.raises(ValueError):
+        perflab.softmax(x, "3pass", out=np.empty((4, 50), np.float32).T)
+
+
+@pytest.mark.parametrize("kernel", SOFTMAX)
+def test_softmax_in_place(kernel):
+    # kernels/softmax.h promises x and y may be the same buffer.
+    x = RNG.uniform(-10, 10, (5, 1037)).astype(np.float32)
+    expected = perflab.softmax(x, kernel)
+    perflab.softmax(x, kernel, out=x)
+    np.testing.assert_array_equal(x, expected)
