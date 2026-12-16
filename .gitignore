@@ -5,3 +5,4 @@ results/
 !benchmarks/*.csv
 *.egg-info/
 .pytest_cache/
+traces/
