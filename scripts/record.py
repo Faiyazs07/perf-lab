@@ -13,6 +13,7 @@ that commit's own Makefile and sources, so the numbers come from that code.
 Examples:
     python3 scripts/record.py --label avx2-packed -- -n 1024 -r 5 -t 1
     python3 scripts/record.py --commit a94bb67 --label avx2-packed -- -n 1024 -r 5
+    python3 scripts/record.py --bench bench/compare.py --label vs-numpy-torch
 """
 import argparse
 import datetime as dt
@@ -42,11 +43,19 @@ def git(*args: str, cwd: Path = REPO) -> str:
 
 
 def best_result(csv_text: str) -> str:
-    """Highest-throughput row, as 'kernel: value unit'."""
+    """Highest-throughput row, as 'kernel: value unit' (per op for compare.py)."""
     rows = [l.split(",") for l in csv_text.splitlines() if l and not l.startswith("#")]
     if len(rows) < 2:
         return ""
     header, body = rows[0], rows[1:]
+    if {"op", "impl", "throughput", "unit"} <= set(header):
+        # bench/compare.py: fastest implementation per operation.
+        op, impl, tp, unit = (header.index(c) for c in ("op", "impl", "throughput", "unit"))
+        best: dict[str, list[str]] = {}
+        for r in body:
+            if r[op] not in best or float(r[tp]) > float(best[r[op]][tp]):
+                best[r[op]] = r
+        return "; ".join(f"{o} {r[impl]}: {float(r[tp]):.1f} {r[unit]}" for o, r in best.items())
     for col, unit in (("gflops", "GFLOP/s"), ("gb_per_s", "GB/s")):
         if col in header:
             i = header.index(col)
@@ -61,7 +70,9 @@ def main() -> int:
                                  epilog=__doc__.split("\n\n", 1)[1])
     ap.add_argument("--label", required=True, help="short name, e.g. avx2-packed")
     ap.add_argument("--commit", help="measure this commit instead of HEAD")
-    ap.add_argument("--bench", default="bench_matmul", help="benchmark binary in bin/")
+    ap.add_argument("--bench", default="bench_matmul",
+                    help="benchmark binary in bin/, or a Python script such as bench/compare.py "
+                         "(then bin/libperflab.so is rebuilt and the script is run with python3)")
     ap.add_argument("args", nargs=argparse.REMAINDER, help="arguments after -- go to the benchmark")
     a = ap.parse_args()
     bench_args = a.args[1:] if a.args[:1] == ["--"] else a.args
@@ -84,9 +95,10 @@ def main() -> int:
             git("worktree", "add", "--detach", str(src), rev)
         try:
             # -B: rebuild even if bin/ looks up to date, so the binary matches rev.
-            subprocess.run(["make", "-B", f"bin/{a.bench}"], cwd=src, check=True,
-                           stdout=subprocess.DEVNULL)
-            cmd = [f"./bin/{a.bench}", *bench_args]
+            script = a.bench.endswith(".py")
+            target = "bin/libperflab.so" if script else f"bin/{a.bench}"
+            subprocess.run(["make", "-B", target], cwd=src, check=True, stdout=subprocess.DEVNULL)
+            cmd = (["python3", a.bench] if script else [f"./bin/{a.bench}"]) + bench_args
             proc = subprocess.run(cmd, cwd=src, capture_output=True, text=True)
             sys.stderr.write(proc.stderr)
             if proc.returncode != 0:
