@@ -16,6 +16,10 @@ jobs:
           make CFLAGS="-O2 -Wall -Wextra" lib
           pip install numpy pytest
           cd bench && python -m pytest -q
+      - name: Test trace analyzer
+        run: |
+          pip install -e analyzer
+          cd analyzer && python -m pytest -q
       - name: Test with sanitizers
         # TSan cannot start with the runner's default 32-bit mmap randomization
         # ("unexpected memory mapping"); 28 bits is within its supported range.
