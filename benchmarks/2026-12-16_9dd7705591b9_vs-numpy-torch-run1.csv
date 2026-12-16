@@ -1,0 +1,16 @@
+# commit: 9dd7705591b906145d3ec1a56489110ae36ad0f4
+# subject: scripts: let record.py save receipts for Python benchmark scripts
+# recorded: 2026-12-16T19:34:17+00:00
+# command: python3 bench/compare.py
+# python: 3.13.18 numpy: 2.5.3 torch: 2.16.0+cpu
+# perflab threads: 4 OPENBLAS_NUM_THREADS=unset
+# torch threads: 4
+op,impl,shape,best_s,throughput,unit,max_err
+matmul,perflab:avx2_packed,1024x1024,0.028729,74.75,GFLOP/s,2.08e-05
+matmul,perflab:avx2_packed_mt,1024x1024,0.008313,258.31,GFLOP/s,2.08e-05
+matmul,numpy,1024x1024,0.007129,301.25,GFLOP/s,3.16e-05
+matmul,torch,1024x1024,0.004842,443.51,GFLOP/s,3.15e-05
+softmax,perflab:avx2_3pass,4096x4096,0.025019,5.36,GB/s,1.33e-06
+softmax,perflab:avx2_3pass_mt,4096x4096,0.009390,14.29,GB/s,1.33e-06
+softmax,numpy,4096x4096,0.087741,1.53,GB/s,1.22e-06
+softmax,torch,4096x4096,0.014436,9.30,GB/s,1.47e-06
