@@ -15,7 +15,7 @@ Most ML runtime is spent in a handful of kernels (matmul, softmax, attention). T
 | `kernels/` | Matmul and softmax variants in C, checked against double-precision references; vectorized exp; peak FLOP/s and bandwidth probes | matmul and softmax done |
 | `benchmarks/` | Saved benchmark receipts: CSV + the commit that produced it | ongoing |
 | `scripts/` | Size sweeps, tile-size tuning, thread scaling, roofline chart | done for matmul |
-| `bench/` | Python bindings (ctypes) for every kernel, pytest suite, comparison with NumPy and PyTorch | done; PyTorch runs pending |
+| `bench/` | Python bindings (ctypes) for every kernel, pytest suite, comparison with NumPy and PyTorch | done |
 | `analyzer/` | Parses PyTorch profiler traces, flags idle gaps and memory-bound ops, WebGL timeline | planned |
 | `.github/workflows/` | Builds, tests (plus ASan/UBSan and TSan) and benchmarks on every push and PR | regression gate planned |
 
@@ -142,3 +142,30 @@ What the numbers say:
   float lost up to 0.3% accuracy. The scalar kernels now sum in double and
   the AVX2 kernels sum 1024-column blocks in float and add the blocks in
   double, keeping the error near 1e-6.
+
+### From Python, next to NumPy and PyTorch
+
+`bench/compare.py`, two runs at commit `1de7061`
+([run 1](benchmarks/2026-12-16_1de7061cabd6_vs-numpy-torch-run1.csv),
+[run 2](benchmarks/2026-12-16_1de7061cabd6_vs-numpy-torch-run2.csv)).
+PyTorch 2.16.0+cpu, NumPy 2.5.3, 4 threads each; every result is checked
+against NumPy in float64. Each call allocates its output, as NumPy and
+PyTorch do.
+
+| Operation | Implementation | Run 1 | Run 2 |
+|---|---|---|---|
+| matmul 1024 (GFLOP/s) | perflab avx2_packed (1 thread) | 74.8 | 77.4 |
+| | perflab avx2_packed_mt | 258.3 | 209.0 |
+| | NumPy (OpenBLAS) | 301.3 | 407.9 |
+| | PyTorch | 443.5 | 551.5 |
+| softmax 4096x4096 (GB/s) | perflab avx2_3pass (1 thread) | 5.36 | 5.28 |
+| | perflab avx2_3pass_mt | 14.29 | 18.29 |
+| | NumPy | 1.53 | 1.52 |
+| | PyTorch `torch.softmax` | 9.30 | 9.15 |
+
+- PyTorch's matmul is 1.7-2.6x faster than PerfLab's threaded kernel: it
+  uses AVX-512 on this CPU and a far more tuned GEMM.
+- PerfLab's threaded softmax is 1.5-2.0x faster than `torch.softmax` here,
+  and 9-12x faster than the NumPy expression.
+- Multithreaded results vary by up to 35% between runs on this shared
+  machine; single-threaded results agree within 4%.
