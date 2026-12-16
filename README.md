@@ -208,7 +208,7 @@ What it found:
   at batch 16 the same model uses oneDNN. This is not explained yet.
 - **Warm-up matters for idle time.** A single cold ResNet-18 forward was 23%
   idle, with a 5 ms gap after `max_pool2d`. After warm-up the gap is gone and
-  idle time is 3-7%. The exception is batch 16 on 4 threads, at 25%, which
+  ResNet-18 idle time is 1-7%. The exception is batch 16 on 4 threads, at 25%, which
   hasn't been rerun to rule out noise.
 - Small models are dispatch-bound: MobileNetV3 at batch 1 is ~20% idle, and
   4 threads are no faster than 1 (10.6 vs 9.6 ms).
