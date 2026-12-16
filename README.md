@@ -15,7 +15,7 @@ Most ML runtime is spent in a handful of kernels (matmul, softmax, attention). T
 | `kernels/` | Matmul and softmax variants in C, checked against double-precision references; vectorized exp; peak FLOP/s and bandwidth probes | matmul and softmax done |
 | `benchmarks/` | Saved benchmark receipts: CSV + the commit that produced it | ongoing |
 | `scripts/` | Size sweeps, tile-size tuning, thread scaling, roofline chart | done for matmul |
-| `bench/` | Python harness that runs kernels and small PyTorch models | planned |
+| `bench/` | Python bindings (ctypes) for every kernel, pytest suite, comparison with NumPy and PyTorch | done; PyTorch runs pending |
 | `analyzer/` | Parses PyTorch profiler traces, flags idle gaps and memory-bound ops, WebGL timeline | planned |
 | `.github/workflows/` | Builds, tests (plus ASan/UBSan and TSan) and benchmarks on every push and PR | regression gate planned |
 
@@ -28,6 +28,21 @@ make bench-softmax  # softmax on a 4096x4096 matrix
 make bench N=1024   # bigger size
 ./bin/bench_matmul -n 1024 -r 5 -k ikj   # one kernel, five timed runs
 make roofline       # measure peak FLOP/s and bandwidth, draw results/roofline_*.svg
+```
+
+From Python (needs NumPy):
+
+```bash
+make lib                              # builds bin/libperflab.so
+cd bench && python3 -m pytest -q      # bindings vs NumPy in float64
+python3 bench/compare.py              # PerfLab vs NumPy (and PyTorch if installed)
+```
+
+```python
+import numpy as np, perflab           # run from bench/, or pip install -e bench
+a = np.random.rand(512, 512).astype(np.float32)
+c = perflab.matmul(a, a, kernel="avx2_packed_mt")
+y = perflab.softmax(a, kernel="avx2_3pass", out=a)   # in place
 ```
 
 OpenBLAS kernels are included automatically when `cblas.h` is installed (`apt install libopenblas-dev`); build with `BLAS=0` to leave them out.
