@@ -94,6 +94,40 @@ def test_max_pool_output_size():
     assert c.bytes == 4 * 64 * (112 * 112 + 56 * 56)
 
 
+def test_transposed_convolution():
+    # ConvTranspose2d(6, 8, 3, stride=2, padding=1, output_padding=1, groups=2)
+    # on 2x6x9x11; Concrete Inputs as recorded by torch 2.16. PyTorch gives a
+    # 2x8x18x22 output; each input element feeds a 3x3 patch of 8/2 channels.
+    dims = [[2, 6, 9, 11], [6, 4, 3, 3], [8], [], [], [], [], [], []]
+    concrete = ["", "", "", "[2, 2]", "[1, 1]", "[1, 1]", "True", "[1, 1]", "2"]
+    for name in ("aten::convolution", "aten::_convolution"):
+        c = estimate(op(name, dims, concrete=concrete))
+        assert c.flops == 2 * 2 * 6 * 9 * 11 * 4 * 3 * 3
+        assert c.bytes == 4 * (2 * 6 * 9 * 11 + 6 * 4 * 3 * 3 + 2 * 8 * 18 * 22 + 8)
+
+
+def test_convolution_not_transposed_matches_conv2d():
+    dims = [[1, 3, 224, 224], [64, 3, 7, 7], [], [], [], [], [], [], []]
+    a = estimate(op("aten::conv2d", dims, concrete=["", "", "", "[2, 2]", "[3, 3]", "[1, 1]", "1"]))
+    b = estimate(op("aten::convolution", dims,
+                    concrete=["", "", "", "[2, 2]", "[3, 3]", "[1, 1]", "False", "[0, 0]", "1"]))
+    assert (a.flops, a.bytes) == (b.flops, b.bytes)
+
+
+@pytest.mark.parametrize("h, w, concrete, ho, wo", [
+    # Output sizes checked against torch.nn.MaxPool2d.
+    (10, 12, ["", "[3, 3]", "[2, 2]", "[1, 1]", "[2, 2]", "True"], 5, 6),   # dilation + ceil
+    (10, 12, ["", "[3, 3]", "[2, 2]", "[1, 1]", "[2, 2]", "False"], 4, 5),  # dilation only
+    (6, 6, ["", "[3, 3]", "[2, 2]", "[0, 0]", "[1, 1]", "True"], 3, 3),    # ceil only
+    (5, 5, ["", "[2, 2]", "[2, 2]", "[1, 1]", "[1, 1]", "True"], 3, 3),    # last window dropped
+])
+def test_max_pool_dilation_and_ceil_mode(h, w, concrete, ho, wo):
+    c = estimate(op("aten::max_pool2d", [[2, 6, h, w], [], [], [], [], []], concrete=concrete))
+    k = 9 if concrete[1] == "[3, 3]" else 4
+    assert c.flops == 2 * 6 * ho * wo * k
+    assert c.bytes == 4 * 2 * 6 * (h * w + ho * wo)
+
+
 def test_broadcast_output_independent_of_operand_order():
     a = estimate(op("aten::add", [[128], [32, 128], []]))
     b = estimate(op("aten::add", [[32, 128], [128], []]))

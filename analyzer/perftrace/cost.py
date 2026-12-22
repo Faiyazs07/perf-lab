@@ -7,6 +7,9 @@ both are derived here, per operator, with the usual analytic formulas:
   output batch; bytes = inputs + output.
 * convolution: 2 * N * K * H_out * W_out * (C / groups) * R * S, with the
   output size from stride / padding / dilation in "Concrete Inputs".
+  Transposed convolution (aten::convolution with transposed=True) runs the
+  same multiply-adds backwards: 2 * N * C * H * W * (K / groups) * R * S,
+  with the output size of the inverse convolution.
 
 Bytes count each input and the output once, i.e. the minimum traffic if
 every tensor is read or written exactly once; real kernels can move more.
@@ -107,8 +110,9 @@ def _linear(op: Op) -> Cost | None:  # linear(x, W[out, in], bias)
     return Cost(2.0 * rows * in_f * out_f, nbytes)
 
 
-def _conv2d(op: Op, stride_at: int = 3, padding_at: int = 4) -> Cost | None:
-    # conv2d / convolution / _convolution(input, weight, bias, stride, padding, dilation, ...)
+def _conv2d(op: Op, stride_at: int = 3, padding_at: int = 4,
+            transposed_at: int | None = None) -> Cost | None:
+    # conv2d(input, weight, bias, stride, padding, dilation, groups)
     d = op.input_dims
     if len(d) < 2 or len(d[0]) != 4 or len(d[1]) != 4:
         return None
@@ -120,6 +124,8 @@ def _conv2d(op: Op, stride_at: int = 3, padding_at: int = 4) -> Cost | None:
     if len(stride) == 1: stride = stride * 2
     if len(padding) == 1: padding = padding * 2
     if len(dilation) == 1: dilation = dilation * 2
+    if transposed_at is not None and _concrete(op, transposed_at) is True:
+        return _conv_transpose2d(op, stride, padding, dilation, transposed_at)
     ho = (h + 2 * padding[0] - dilation[0] * (r - 1) - 1) // stride[0] + 1
     wo = (w + 2 * padding[1] - dilation[1] * (s - 1) - 1) // stride[1] + 1
     if ho <= 0 or wo <= 0:
@@ -129,6 +135,33 @@ def _conv2d(op: Op, stride_at: int = 3, padding_at: int = 4) -> Cost | None:
     flops = 2.0 * out * cg * r * s
     nbytes = (n * c * h * w + k * cg * r * s + out) * size + _tensor_bytes(op, 2)
     return Cost(flops, nbytes)
+
+
+def _conv_transpose2d(op: Op, stride, padding, dilation, transposed_at: int) -> Cost | None:
+    # convolution(..., transposed, output_padding, groups): the weight is
+    # [C_in, C_out / groups, R, S] and every input element is multiplied into
+    # an R x S patch of C_out / groups output channels.
+    (n, c, h, w), (c_w, kg, r, s) = op.input_dims[0], op.input_dims[1]
+    out_pad = _concrete(op, transposed_at + 1) or [0, 0]
+    groups = _concrete(op, transposed_at + 2) or 1
+    if len(out_pad) == 1: out_pad = out_pad * 2
+    if c_w != c or not isinstance(groups, int):
+        return None
+    ho = (h - 1) * stride[0] - 2 * padding[0] + dilation[0] * (r - 1) + out_pad[0] + 1
+    wo = (w - 1) * stride[1] - 2 * padding[1] + dilation[1] * (s - 1) + out_pad[1] + 1
+    if ho <= 0 or wo <= 0:
+        return None
+    size = _elem_bytes(op)
+    k = kg * groups
+    flops = 2.0 * n * c * h * w * kg * r * s
+    nbytes = (n * c * h * w + c * kg * r * s + n * k * ho * wo) * size + _tensor_bytes(op, 2)
+    return Cost(flops, nbytes)
+
+
+def _convolution(op: Op) -> Cost | None:
+    # convolution / _convolution(input, weight, bias, stride, padding, dilation,
+    #                            transposed, output_padding, groups, ...)
+    return _conv2d(op, transposed_at=6)
 
 
 def _mkldnn_conv(op: Op) -> Cost | None:
@@ -189,11 +222,23 @@ def _max_pool2d(op: Op) -> Cost | None:
     kernel = _concrete(op, 1) or [1, 1]
     stride = _concrete(op, 2) or kernel
     padding = _concrete(op, 3) or [0, 0]
+    dilation = _concrete(op, 4) or [1, 1]
+    ceil_mode = _concrete(op, 5) is True
     if len(kernel) == 1: kernel = kernel * 2
     if len(stride) == 1: stride = stride * 2
     if len(padding) == 1: padding = padding * 2
-    ho = (h + 2 * padding[0] - kernel[0]) // stride[0] + 1
-    wo = (w + 2 * padding[1] - kernel[1]) // stride[1] + 1
+    if len(dilation) == 1: dilation = dilation * 2
+
+    def out_size(size: int, i: int) -> int:
+        # PyTorch's pooling_output_shape: with ceil_mode, round up, but drop a
+        # last window that would start inside the right padding.
+        span = size + 2 * padding[i] - dilation[i] * (kernel[i] - 1) - 1
+        o = (span + (stride[i] - 1 if ceil_mode else 0)) // stride[i] + 1
+        if ceil_mode and (o - 1) * stride[i] >= size + padding[i]:
+            o -= 1
+        return o
+
+    ho, wo = out_size(h, 0), out_size(w, 1)
     if ho <= 0 or wo <= 0:
         return None
     size = _elem_bytes(op)
@@ -209,8 +254,8 @@ ESTIMATORS: dict[str, Callable[[Op], Cost | None]] = {
     "aten::baddbmm": _addmm,
     "aten::linear": _linear,
     "aten::conv2d": _conv2d,
-    "aten::convolution": _conv2d,
-    "aten::_convolution": _conv2d,
+    "aten::convolution": _convolution,
+    "aten::_convolution": _convolution,
     "aten::mkldnn_convolution": _mkldnn_conv,
     # Elementwise. FLOPs per element are nominal (1 for an add or compare);
     # transcendental ops cost more instructions, which the trace can't tell us.
