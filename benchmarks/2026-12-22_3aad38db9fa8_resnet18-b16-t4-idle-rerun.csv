@@ -1,0 +1,9 @@
+# commit: 3aad38db9fa86a3a359848096054997be745339c
+# subject: docs: correct the warmed-up ResNet-18 idle range to 1-7%
+# recorded: 2026-12-22T01:57:29+00:00
+# command: python3 analyzer/scripts/corpus.py /tmp/claude-0/s/913912996473/scratchpad/rerun
+# traces: 3  torch: 2.16.0+cpu
+model,batch,threads,ms_per_iter,ops,idle_pct,gaps_over_50us,memory_bound_pct,top_op,top_op_self_pct,top_memory_bound_op
+resnet18-rerun1,16,4,250.86,1278,4.9,84,26.9,aten::mkldnn_convolution,73.3,aten::max_pool2d
+resnet18-rerun2,16,4,277.46,1278,3.6,95,24.1,aten::mkldnn_convolution,76.1,aten::max_pool2d
+resnet18-rerun3,16,4,322.32,1278,4.3,94,24.9,aten::mkldnn_convolution,75.4,aten::max_pool2d
