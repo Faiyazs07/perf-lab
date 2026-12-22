@@ -2,7 +2,7 @@
 
 A CPU performance-engineering lab: hand-optimized C/C++ kernels, a benchmark harness, a profiler trace analyzer, and CI that catches performance regressions.
 
-> **Status: in progress.** The matmul and softmax kernels (scalar, AVX2, multithreaded), the OpenBLAS baseline, the roofline tooling and the benchmark receipts work today. Everything else is listed in the roadmap and checked off as it lands. Results are only added here once they are measured.
+> **Status: in progress.** The matmul and softmax kernels (scalar, AVX2, multithreaded), the OpenBLAS baseline, the roofline tooling, the benchmark receipts and the PyTorch trace analyzer work today. See [the checkpoint](docs/CHECKPOINT.md) for a one-page summary. Everything else is listed in the roadmap and checked off as it lands. Results are only added here once they are measured.
 
 ## Why
 
@@ -77,6 +77,8 @@ OpenBLAS 0.3.26 (Cooperlake core). Run-to-run noise here is about ±15%.
 Matmul, n = 1024, best of 7, commit `516d989`
 ([1 thread](benchmarks/2026-12-10_516d98949f94_matmul-1thread.csv),
 [4 threads](benchmarks/2026-12-10_516d98949f94_matmul-4threads.csv)):
+
+![Matmul GFLOP/s per optimization step](docs/img/matmul_ladder.svg)
 
 | Kernel | Threads | GFLOP/s | vs ikj |
 |---|---|---|---|
@@ -193,6 +195,8 @@ iterations after 3 warm-up runs. Weights are random because pretrained
 checkpoints can't be downloaded here. The operators and shapes are the same.
 Summary receipt:
 [`trace-corpus-60`](benchmarks/2026-12-16_627934acb33c_trace-corpus-60.csv).
+
+![Memory-bound share of operator time per model](docs/img/memory_bound_by_model.svg)
 
 What it found:
 
