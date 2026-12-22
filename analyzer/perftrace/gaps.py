@@ -36,6 +36,18 @@ class GapReport:
         return 100.0 * self.idle_us / self.span_us if self.span_us else 0.0
 
 
+def _outermost_ops(ops):
+    """Look through user annotations (ProfilerStep#N, record_function) to
+    the outermost real operators; an annotation is not busy time itself."""
+    out = []
+    for op in ops:
+        if op.cat == "user_annotation":
+            out.extend(_outermost_ops(op.children))
+        else:
+            out.append(op)
+    return out
+
+
 def find_gaps(trace: Trace, threshold_us: float = 50.0, tid: int | str | None = None) -> GapReport:
     """Gaps between top-level ops on one thread (default: the main thread).
 
@@ -43,7 +55,7 @@ def find_gaps(trace: Trace, threshold_us: float = 50.0, tid: int | str | None = 
     are listed individually.
     """
     tid = trace.main_thread() if tid is None else tid
-    roots = [o for o in trace.roots if o.tid == tid]
+    roots = sorted(_outermost_ops([o for o in trace.roots if o.tid == tid]), key=lambda o: o.ts)
     if not roots:
         raise ValueError(f"no operators on thread {tid!r}")
     gaps: list[Gap] = []

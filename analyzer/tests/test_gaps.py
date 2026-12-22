@@ -50,3 +50,12 @@ def test_real_trace_busy_plus_idle_is_span():
 def test_unknown_thread():
     with pytest.raises(ValueError):
         find_gaps(from_events([ev("a", 0, 1)]), tid=99)
+
+
+def test_annotation_wrapper_does_not_hide_gaps():
+    # ProfilerStep#0 wraps two 10 us ops with a 70 us gap between them.
+    t = from_events([ev("ProfilerStep#0", 0, 100, cat="user_annotation"),
+                     ev("aten::a", 5, 10), ev("aten::b", 85, 10)])
+    r = find_gaps(t, threshold_us=50)
+    assert r.busy_us == 20 and len(r.gaps) == 1
+    assert r.gaps[0].dur == 70 and (r.gaps[0].before, r.gaps[0].after) == ("aten::a", "aten::b")
