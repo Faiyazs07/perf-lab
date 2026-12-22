@@ -72,7 +72,7 @@ AVX2 void matmul_avx2_blocked(int n, const float *A, const float *B, float *C) {
 #define MC 48
 #endif
 #ifndef KC
-#define KC 64
+#define KC 256
 #endif
 #ifndef NC
 #define NC 1024
