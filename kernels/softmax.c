@@ -44,7 +44,10 @@ void softmax_online(int rows, int cols, const float *x, float *y) {
                 /* exp(-inf - finite) = 0 handles the first finite value. */
                 d = d * expf(m - v) + 1.0;
                 m = v;
-            } else {
+            } else if (v != -INFINITY) {
+                /* Skipping -inf matters while m is still -inf: a leading
+                 * masked entry would add exp(-inf + inf) = NaN. Same rule
+                 * as the scalar tail of softmax_avx2_online. */
                 d += expf(v - m);
             }
         }

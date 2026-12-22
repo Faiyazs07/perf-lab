@@ -64,6 +64,12 @@ int main(void) {
             /* Attention-style masking: every other entry -inf (never the first). */
             for (size_t i = 0; i < n; i++) x[i] = (i % cols) % 2 ? -INFINITY : uniform(-5.0f, 5.0f);
             failed += !check(k, "masked", rows, cols, x);
+            /* Same, but starting with -inf: the running max is still -inf
+             * when the first masked entries arrive. Needs one finite entry. */
+            if (cols > 1) {
+                for (size_t i = 0; i < n; i++) x[i] = (i % cols) % 2 ? uniform(-5.0f, 5.0f) : -INFINITY;
+                failed += !check(k, "lead-mask", rows, cols, x);
+            }
             free(x);
         }
     }
