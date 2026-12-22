@@ -17,7 +17,7 @@ Most ML runtime is spent in a handful of kernels (matmul, softmax, attention). T
 | `scripts/` | Size sweeps, tile-size tuning, thread scaling, roofline chart | done for matmul |
 | `bench/` | Python bindings (ctypes) for every kernel, pytest suite, comparison with NumPy and PyTorch | done |
 | `analyzer/` | `perftrace`: parses PyTorch profiler traces, flags idle gaps and memory-bound ops | working; WebGL timeline planned |
-| `.github/workflows/` | Builds, tests (plus ASan/UBSan and TSan) and benchmarks on every push and PR | regression gate planned |
+| `.github/workflows/` | Builds, tests (plus ASan/UBSan and TSan) and benchmarks on every push and PR; fails PRs that make a kernel over 5% more expensive ([how](docs/PERF_GATE.md)) | done |
 
 ## Quick start
 
@@ -61,7 +61,8 @@ Output is CSV: kernel, size, repetitions, best and median time, GFLOPS (from the
 - [x] Softmax kernel (scalar, online, AVX2 with vectorized exp, multithreaded)
 - [x] PyTorch profiler trace analyzer
 - [ ] WebGL timeline viewer
-- [ ] CI regression gate (fail PRs that get slower) and results dashboard
+- [x] CI regression gate: fails PRs that make a kernel more than 5% more expensive ([why instruction counts](docs/PERF_GATE.md))
+- [ ] Results dashboard
 
 ## Results
 
