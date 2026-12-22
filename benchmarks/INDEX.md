@@ -4,6 +4,12 @@ Each row is one saved run. The CSV holds the full output, including the CPU,
 compiler, flags and thread count. Runs recorded on the development container
 share its hardware with other workloads, so expect about ±15% run-to-run noise.
 
+On 2026-12-22 the commit author metadata was rewritten across the branch's
+history. That changed every commit hash, so the
+hashes in these receipts, their file names and the docs were rewritten to the
+new hashes in the same pass. The code in every commit and every measured
+number are unchanged.
+
 | Date (UTC) | Commit | Label | Command | Best result | File |
 |---|---|---|---|---|---|
 | 2026-12-10 | `43f4568daa24` | baseline-naive-ikj | `./bin/bench_matmul 1024 5` | ikj: 4.9 GFLOP/s | [2026-12-10_43f4568daa24_baseline-naive-ikj.csv](2026-12-10_43f4568daa24_baseline-naive-ikj.csv) |
