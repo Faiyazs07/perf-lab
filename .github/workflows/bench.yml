@@ -20,6 +20,8 @@ jobs:
         run: |
           pip install -e analyzer
           cd analyzer && python -m pytest -q
+      - name: Test performance gate script
+        run: python -m pytest -q scripts/tests
       - name: Test with sanitizers
         # TSan cannot start with the runner's default 32-bit mmap randomization
         # ("unexpected memory mapping"); 28 bits is within its supported range.
@@ -36,3 +38,27 @@ jobs:
           path: |
             results.csv
             softmax.csv
+
+  # Fails a pull request that makes any kernel more than 5% more expensive.
+  # Instruction counts gate (deterministic); wall-clock times are only
+  # reported, since identical builds differ by up to 23% on a shared runner.
+  # See docs/PERF_GATE.md.
+  perf-gate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # the PR merge commit and its first parent, the base
+      - name: Install Valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind
+      - name: Build base and head
+        # HEAD is the merge of the PR into the base branch; HEAD^1 is that base.
+        # Both are built with the same compiler and flags on this runner.
+        run: |
+          git worktree add ../base HEAD^1
+          make -C ../base BLAS=0 CFLAGS="-O2 -Wall -Wextra" bin/bench_matmul bin/bench_softmax \
+            || echo "::warning::base commit does not build the benchmarks; those are skipped"
+          make BLAS=0 CFLAGS="-O2 -Wall -Wextra" bin/bench_matmul bin/bench_softmax
+      - name: Compare with base
+        run: python3 scripts/perf_gate.py --base ../base --head .
