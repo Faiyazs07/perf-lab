@@ -92,3 +92,11 @@ def test_max_pool_output_size():
                     concrete=["", "[3, 3]", "[2, 2]", "[1, 1]", "[1, 1]", "False"]))
     assert c.flops == 64 * 56 * 56 * 9
     assert c.bytes == 4 * 64 * (112 * 112 + 56 * 56)
+
+
+def test_broadcast_output_independent_of_operand_order():
+    a = estimate(op("aten::add", [[128], [32, 128], []]))
+    b = estimate(op("aten::add", [[32, 128], [128], []]))
+    assert (a.flops, a.bytes) == (b.flops, b.bytes) == (4096, 4 * (128 + 4096 + 4096))
+    assert estimate(op("aten::mul", [[3, 1], [1, 5]])).flops == 15  # both sides broadcast
+    assert estimate(op("aten::add", [[3, 4], [5, 4]])) is None       # incompatible

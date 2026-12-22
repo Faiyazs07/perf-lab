@@ -137,19 +137,36 @@ def _mkldnn_conv(op: Op) -> Cost | None:
     return _conv2d(op, stride_at=4, padding_at=3)
 
 
+def _broadcast(shapes: list[list[int]]) -> list[int] | None:
+    """NumPy-style broadcast of input shapes; None if they are incompatible."""
+    width = max(len(s) for s in shapes)
+    out = []
+    for dims in zip(*([1] * (width - len(s)) + list(s) for s in shapes)):
+        sizes = {x for x in dims if x != 1}
+        if len(sizes) > 1:
+            return None
+        out.append(sizes.pop() if sizes else 1)
+    return out
+
+
 def _elementwise(flops_per_elem: float, reads: int):
     """Ops that touch every element of input 0 and write a same-sized output.
 
-    `reads` is how many same-shaped tensors are read (2 for add(a, b)); a
-    smaller second operand, e.g. a broadcast bias, is counted at its own size.
+    `reads` is how many tensor operands are read (2 for add(a, b)). Each is
+    read at its own size; the output takes the broadcast shape of all of them,
+    so the estimate does not depend on operand order.
     """
     def est(op: Op) -> Cost | None:
         d = op.input_dims
         if not d or not d[0]:
             return None
-        n = _numel(d[0])
+        shapes = [d[i] for i in range(min(reads, len(d))) if d[i]]
+        out = _broadcast(shapes)
+        if out is None:
+            return None
+        n = _numel(out)
         size = _elem_bytes(op)
-        read = n * size + sum(_tensor_bytes(op, i) for i in range(1, reads))
+        read = sum(_tensor_bytes(op, i) for i in range(min(reads, len(d))))
         return Cost(flops_per_elem * n, read + n * size)
     return est
 
