@@ -1,0 +1,220 @@
+{
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "compiler": "13.3.0",
+  "cpus": "4"
+ },
+ "headline": [
+  {
+   "value": "56x",
+   "label": "faster matrix multiply than the reordered loop: 5.2 to 294 GFLOP/s",
+   "receipts": [
+    "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-10_2369410f72eb_matmul-1thread.csv",
+    "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-10_2369410f72eb_matmul-4threads.csv"
+   ]
+  },
+  {
+   "value": "90%",
+   "label": "of the measured AVX2 peak reached by one core's packed 6x16 kernel",
+   "receipts": [
+    "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-10_2369410f72eb_matmul-1thread.csv",
+    "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-10_2369410f72eb_peak-flops.csv"
+   ]
+  },
+  {
+   "value": "1.5-2.0x",
+   "label": "faster softmax than torch.softmax, from Python, on the same machine",
+   "receipts": [
+    "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-16_91394be510bf_vs-numpy-torch-run1.csv",
+    "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-16_91394be510bf_vs-numpy-torch-run2.csv"
+   ]
+  },
+  {
+   "value": "85%",
+   "label": "of measured memory bandwidth reached by multithreaded softmax",
+   "receipts": [
+    "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-10_b887065a99ac_softmax-mt-512MiB.csv",
+    "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-10_b887065a99ac_stream-bandwidth.csv"
+   ]
+  },
+  {
+   "value": "60",
+   "label": "PyTorch traces from 10 models analyzed for idle time and memory-bound operators",
+   "receipts": [
+    "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-16_1d46b6a5dd41_trace-corpus-60.csv"
+   ]
+  },
+  {
+   "value": "+5.87%",
+   "label": "instruction regression caught by the CI gate, which fails any kernel more than 5% more expensive",
+   "receipts": [
+    "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-25_d0c0f9f84628_perf-gate-catches-slowdown.csv"
+   ]
+  }
+ ],
+ "ladder": {
+  "receipts": [
+   "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-10_2369410f72eb_matmul-1thread.csv",
+   "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-10_2369410f72eb_matmul-4threads.csv"
+  ],
+  "rows": [
+   {
+    "kernel": "naive",
+    "label": "Naive triple loop",
+    "gflops": 0.737,
+    "reference": false
+   },
+   {
+    "kernel": "ikj",
+    "label": "Loop reorder (i-k-j)",
+    "gflops": 5.222,
+    "reference": false
+   },
+   {
+    "kernel": "blocked",
+    "label": "Cache blocking",
+    "gflops": 4.697,
+    "reference": false
+   },
+   {
+    "kernel": "avx2_blocked",
+    "label": "AVX2 SIMD + blocking",
+    "gflops": 28.999,
+    "reference": false
+   },
+   {
+    "kernel": "avx2_packed",
+    "label": "Packed 6x16 micro-kernel",
+    "gflops": 80.481,
+    "reference": false
+   },
+   {
+    "kernel": "avx2_packed_mt",
+    "label": "+ 4 threads",
+    "gflops": 293.943,
+    "reference": false
+   },
+   {
+    "kernel": "openblas",
+    "label": "OpenBLAS, 1 thread",
+    "gflops": 152.274,
+    "reference": true
+   },
+   {
+    "kernel": "openblas_mt",
+    "label": "OpenBLAS, 4 threads",
+    "gflops": 557.561,
+    "reference": true
+   }
+  ]
+ },
+ "softmax": {
+  "receipt": "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-10_b887065a99ac_softmax-1thread-4096.csv",
+  "rows": [
+   {
+    "kernel": "3pass",
+    "gb_per_s": 1.19
+   },
+   {
+    "kernel": "online",
+    "gb_per_s": 1.11
+   },
+   {
+    "kernel": "avx2_3pass",
+    "gb_per_s": 8.6
+   },
+   {
+    "kernel": "avx2_online",
+    "gb_per_s": 4.54
+   },
+   {
+    "kernel": "avx2_3pass_mt",
+    "gb_per_s": 8.62
+   }
+  ]
+ },
+ "memory_bound": {
+  "receipt": "https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/2026-12-16_1d46b6a5dd41_trace-corpus-60.csv",
+  "rows": [
+   {
+    "model": "mobilenet_v3_small",
+    "min": 81.0,
+    "max": 100.0,
+    "median": 86.95
+   },
+   {
+    "model": "efficientnet_b0",
+    "min": 71.4,
+    "max": 80.1,
+    "median": 73.69999999999999
+   },
+   {
+    "model": "resnet18",
+    "min": 20.8,
+    "max": 28.6,
+    "median": 25.35
+   },
+   {
+    "model": "resnet50",
+    "min": 18.0,
+    "max": 25.6,
+    "median": 20.6
+   },
+   {
+    "model": "convnext_tiny",
+    "min": 16.1,
+    "max": 26.5,
+    "median": 20.05
+   },
+   {
+    "model": "gpt2",
+    "min": 9.4,
+    "max": 24.8,
+    "median": 12.5
+   },
+   {
+    "model": "t5_small",
+    "min": 5.0,
+    "max": 12.5,
+    "median": 6.6
+   },
+   {
+    "model": "vit_b_16",
+    "min": 5.2,
+    "max": 10.6,
+    "median": 6.4
+   },
+   {
+    "model": "bert_base",
+    "min": 3.7,
+    "max": 7.1,
+    "median": 4.35
+   },
+   {
+    "model": "distilbert",
+    "min": 3.3,
+    "max": 5.4,
+    "median": 4.300000000000001
+   }
+  ]
+ },
+ "commit": "179d8ce485ce",
+ "traces": [
+  {
+   "file": "data/traces/resnet18_b1_t4.json",
+   "label": "ResNet-18"
+  },
+  {
+   "file": "data/traces/mobilenet_v3_small_b1_t4.json",
+   "label": "MobileNetV3-Small"
+  },
+  {
+   "file": "data/traces/bert_base_b1_t4.json",
+   "label": "BERT-base"
+  },
+  {
+   "file": "data/traces/gpt2_b1_t4.json",
+   "label": "GPT-2"
+  }
+ ]
+}
