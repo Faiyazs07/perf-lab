@@ -23,3 +23,14 @@ def test_judge_threshold_is_exclusive():
 def test_judge_skips_missing_counts():
     assert perf_gate.judge(0, 1000, 5.0) == "skip"
     assert perf_gate.judge(1000, 0, 5.0) == "skip"
+
+
+def test_list_kernels_none_for_benchmark_without_kernel_list(tmp_path):
+    old = tmp_path / "old_bench"
+    old.write_text("#!/bin/sh\necho 'usage: bench_matmul N REPS'\n")
+    old.chmod(0o755)
+    new = tmp_path / "new_bench"
+    new.write_text("#!/bin/sh\necho 'usage: bench'\necho 'kernels: naive ikj'\n")
+    new.chmod(0o755)
+    assert perf_gate.list_kernels(old) is None
+    assert perf_gate.list_kernels(new) == ["naive", "ikj"]

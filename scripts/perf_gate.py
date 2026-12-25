@@ -63,13 +63,14 @@ BENCHES = [
 ]
 
 
-def list_kernels(binary: Path) -> list[str]:
-    """Kernel names from the 'kernels:' line of the program's usage text."""
+def list_kernels(binary: Path) -> list[str] | None:
+    """Kernel names from the 'kernels:' line of the program's usage text, or
+    None for a benchmark too old to list them (before the kernel registry)."""
     p = subprocess.run([str(binary), "-h"], capture_output=True, text=True)
     for line in (p.stdout + p.stderr).splitlines():
         if line.startswith("kernels:"):
             return line.split()[1:]
-    raise RuntimeError(f"{binary}: no 'kernels:' line in usage output")
+    return None
 
 
 def parse_callgrind_total(text: str) -> int:
@@ -161,6 +162,11 @@ def main() -> int:
             lines.append(f"| `{b.binary}` | not built on base | | | skipped |")
             continue
         base_k, head_k = list_kernels(base_bin), list_kernels(head_bin)
+        if head_k is None:
+            raise RuntimeError(f"{head_bin}: no 'kernels:' line in usage output")
+        if base_k is None:
+            lines.append(f"| `{b.binary}` | base does not list its kernels (predates them) | | | skipped |")
+            continue
         for k in head_k:
             if k not in base_k:
                 lines.append(f"| {k} | new kernel | | | skipped |")
