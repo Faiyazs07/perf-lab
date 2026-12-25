@@ -1,4 +1,7 @@
-# Checkpoint 1: kernels, receipts and a trace analyzer
+# Checkpoint 1: kernels, a trace analyzer, a CI gate and a live demo
+
+**[Live demo](https://faiyazs07.github.io/perf-lab/)**: the headline numbers, charts and an interactive WebGL
+timeline of the traces below.
 
 A one-page summary of where PerfLab stands. Every number links to a receipt in
 [`benchmarks/`](../benchmarks/INDEX.md): the CSV output plus the commit it was
@@ -79,6 +82,29 @@ here; the operators and shapes are the same either way
 - Open: EfficientNet-B0 on 1 thread falls back to PyTorch's slow convolution
   path at batch 1 and 4. Not explained yet.
 
+## 4. A CI gate that fails slower code
+
+Every pull request is benchmarked against its base, and the `perf-gate` job
+fails it if any kernel gets more than 5% more expensive. It gates on
+instruction counts from Valgrind, which are exact from run to run. Wall-clock
+time on a shared runner is too noisy for a 5% line: two identical builds
+differed by up to 12% (AVX2 kernels) and 23% (threaded kernels). Timings are
+still reported next to the counts ([how and why](PERF_GATE.md)).
+
+To check that it works, a commit shrank the packed kernel's K tile from 256 to
+64. The gate failed it in CI at +5.58% instructions on `avx2_packed`, and
+locally at +5.87% ([receipt](../benchmarks/2026-12-25_d0c0f9f84628_perf-gate-catches-slowdown.csv)). The change was then reverted.
+
+## 5. Live trace viewer
+
+The [results site](https://faiyazs07.github.io/perf-lab/) draws every operator of four of the traces
+(ResNet-18, MobileNetV3, BERT, GPT-2) with WebGL instancing, colored
+compute- or memory-bound against the measured roofline, with idle gaps
+marked. Visitors can open their own PyTorch trace; it is parsed in the
+browser, never uploaded, and its idle percentage matches `perftrace` on the
+same file (5.5% for ResNet-18). Every number on the site is read from the
+receipts by `scripts/build_site.py`.
+
 ## How it's kept honest
 
 - No number goes in the README until a receipt exists. `scripts/record.py`
@@ -92,7 +118,7 @@ here; the operators and shapes are the same either way
 
 ## Next
 
-1. WebGL timeline viewer for the traces.
-2. CI regression gate: fail a pull request that makes a kernel more than 5%
-   slower, with repeated runs to keep noise from tripping it.
-3. A public results dashboard built from the receipts.
+1. An AVX-512 micro-kernel, to close the gap with OpenBLAS on this CPU.
+2. Fused memory-bound operators (the analyzer's top candidates: `gelu`,
+   `batch_norm`, `max_pool2d`), measured against PyTorch's.
+3. An attention kernel built from the matmul and softmax pieces.

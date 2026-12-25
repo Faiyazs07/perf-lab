@@ -2,7 +2,9 @@
 
 A CPU performance-engineering lab: hand-optimized C/C++ kernels, a benchmark harness, a profiler trace analyzer, and CI that catches performance regressions.
 
-> **Status: in progress.** The matmul and softmax kernels (scalar, AVX2, multithreaded), the OpenBLAS baseline, the roofline tooling, the benchmark receipts and the PyTorch trace analyzer work today. See [the checkpoint](docs/CHECKPOINT.md) for a one-page summary. Everything else is listed in the roadmap and checked off as it lands. Results are only added here once they are measured.
+**[Live demo](https://faiyazs07.github.io/perf-lab/)**: the results page and an interactive WebGL timeline of real PyTorch traces. **[Checkpoint 1](docs/CHECKPOINT.md)**: a one-page summary of the results.
+
+> **Status: checkpoint 1.** The matmul and softmax kernels (scalar, AVX2, multithreaded), the OpenBLAS baseline, the roofline tooling, the benchmark receipts, the PyTorch trace analyzer, the WebGL timeline viewer, the results site and the CI performance gate work today. Results are only added here once they are measured.
 
 ## Why
 
@@ -16,7 +18,8 @@ Most ML runtime is spent in a handful of kernels (matmul, softmax, attention). T
 | `benchmarks/` | Saved benchmark receipts: CSV + the commit that produced it | ongoing |
 | `scripts/` | Size sweeps, tile-size tuning, thread scaling, roofline chart | done for matmul |
 | `bench/` | Python bindings (ctypes) for every kernel, pytest suite, comparison with NumPy and PyTorch | done |
-| `analyzer/` | `perftrace`: parses PyTorch profiler traces, flags idle gaps and memory-bound ops | working; WebGL timeline planned |
+| `analyzer/` | `perftrace`: parses PyTorch profiler traces, flags idle gaps and memory-bound ops | done |
+| `site/` | Results page and WebGL trace timeline, built from the receipts by `scripts/build_site.py` and published to [GitHub Pages](https://faiyazs07.github.io/perf-lab/) | done |
 | `.github/workflows/` | Builds, tests (plus ASan/UBSan and TSan) and benchmarks on every push and PR; fails PRs that make a kernel over 5% more expensive ([how](docs/PERF_GATE.md)) | done |
 
 ## Quick start
@@ -60,9 +63,9 @@ Output is CSV: kernel, size, repetitions, best and median time, GFLOPS (from the
 - [x] OpenBLAS baseline and roofline chart (percent of CPU peak)
 - [x] Softmax kernel (scalar, online, AVX2 with vectorized exp, multithreaded)
 - [x] PyTorch profiler trace analyzer
-- [ ] WebGL timeline viewer
+- [x] WebGL timeline viewer ([live](https://faiyazs07.github.io/perf-lab/))
 - [x] CI regression gate: fails PRs that make a kernel more than 5% more expensive ([why instruction counts](docs/PERF_GATE.md))
-- [ ] Results dashboard
+- [x] Results site built from the receipts ([live](https://faiyazs07.github.io/perf-lab/))
 
 ## Results
 
