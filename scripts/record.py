@@ -73,6 +73,9 @@ def main() -> int:
     ap.add_argument("--bench", default="bench_matmul",
                     help="benchmark binary in bin/, or a Python script such as bench/compare.py "
                          "(then bin/libperflab.so is rebuilt and the script is run with python3)")
+    ap.add_argument("--ok-exit", type=int, nargs="*", default=[0], metavar="CODE",
+                    help="exit codes that still count as a valid run (default 0), e.g. "
+                         "0 1 for scripts/perf_gate.py, which exits 1 when it fails a kernel")
     ap.add_argument("args", nargs=argparse.REMAINDER, help="arguments after -- go to the benchmark")
     a = ap.parse_args()
     bench_args = a.args[1:] if a.args[:1] == ["--"] else a.args
@@ -101,7 +104,7 @@ def main() -> int:
             cmd = (["python3", a.bench] if script else [f"./bin/{a.bench}"]) + bench_args
             proc = subprocess.run(cmd, cwd=src, capture_output=True, text=True)
             sys.stderr.write(proc.stderr)
-            if proc.returncode != 0:
+            if proc.returncode not in a.ok_exit:
                 raise SystemExit(f"{shlex.join(cmd)} exited with {proc.returncode}; nothing saved")
         finally:
             if a.commit:
