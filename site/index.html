@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PerfLab: CPU kernels and PyTorch trace analysis, measured</title>
+<meta name="description" content="Hand-optimized matmul and softmax kernels, a PyTorch profiler trace analyzer with a WebGL timeline, and a CI gate that fails slower code. Every number links to its raw result and commit.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="viz-root">
+<header class="wrap hero">
+  <h1>PerfLab</h1>
+  <p class="lede">Hand-optimized CPU kernels, a PyTorch trace analyzer, and a CI gate that fails
+  slower code. Every number below links to its raw benchmark output and the commit that
+  produced it.</p>
+  <p class="links">
+    <a href="https://github.com/Faiyazs07/perf-lab">Source on GitHub</a>
+    <a href="https://github.com/Faiyazs07/perf-lab/blob/main/docs/CHECKPOINT.md">Checkpoint write-up</a>
+    <a href="https://github.com/Faiyazs07/perf-lab/blob/main/benchmarks/INDEX.md">All results</a>
+  </p>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="h-results">
+    <h2 id="h-results" class="sr-only">Headline results</h2>
+    <div id="tiles" class="tiles"></div>
+  </section>
+
+  <section aria-labelledby="h-trace">
+    <h2 id="h-trace">Live trace viewer</h2>
+    <p class="sub">Real PyTorch profiler traces (3 inference iterations, batch 1, 4 threads),
+    analyzed by <code>perftrace</code>. Each operator is placed against this machine's measured
+    roofline: <strong>memory-bound</strong> operators can't use the CPU's FLOPs because memory
+    can't feed them. Scroll to zoom, drag to pan, double-click to reset.</p>
+    <div class="toolbar">
+      <div id="trace-tabs" class="tabs" role="tablist" aria-label="Model"></div>
+      <label class="file">Open your own trace<input id="trace-file" type="file" accept=".json,application/json"></label>
+    </div>
+    <div class="legend" aria-label="Legend">
+      <span><i class="sw sw-compute"></i>Compute-bound</span>
+      <span><i class="sw sw-memory"></i>Memory-bound</span>
+      <span><i class="sw sw-other"></i>Other operator (nested or not estimated)</span>
+      <span><i class="sw sw-gap"></i>Idle gap of 50 µs or more</span>
+    </div>
+    <div id="trace-stats" class="stats" aria-live="polite"></div>
+    <div id="timeline" class="timeline">
+      <canvas id="tl-gl"></canvas>
+      <canvas id="tl-2d"></canvas>
+      <div id="tl-tip" class="tip" role="tooltip" hidden></div>
+    </div>
+    <p class="note">A trace you open is read in your browser and never uploaded. Without the
+    Python analyzer it shows operators and idle gaps; memory-bound classification needs
+    <code>perftrace</code>.</p>
+  </section>
+
+  <section aria-labelledby="h-ladder">
+    <h2 id="h-ladder">Matrix multiply, one optimization at a time</h2>
+    <p class="sub">1024 x 1024 single precision, GFLOP/s (higher is better). Every bar is from
+    the same commit and session. OpenBLAS is the reference.</p>
+    <div id="ladder" class="chart"></div>
+    <details><summary>Show as a table</summary><table id="ladder-table"></table></details>
+    <p class="receipt" id="ladder-receipts"></p>
+  </section>
+
+  <section aria-labelledby="h-mem">
+    <h2 id="h-mem">How much model time is memory-bound?</h2>
+    <p class="sub">Share of classified operator time below the roofline ridge, over 60 traces.
+    Line: range over 6 configurations (batch 1/4/16, 1/4 threads). Dot: median.</p>
+    <div id="membound" class="chart"></div>
+    <details><summary>Show as a table</summary><table id="mem-table"></table></details>
+    <p class="receipt" id="mem-receipt"></p>
+  </section>
+</main>
+
+<footer class="wrap foot" id="foot"></footer>
+<div id="chart-tip" class="tip" role="tooltip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

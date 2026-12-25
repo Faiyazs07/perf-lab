@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="viz-root" width="760" height="454" viewBox="0 0 760 454" role="img" aria-label="Memory-bound share of operator time per model">
+<style>
+.viz-root { --surface-1:#ffffff; --text-primary:#191919; --text-secondary:#666666;
+            --grid:#e5e5e5; --ref:#8c8c8c; --series-1:#257de0; }
+@media (prefers-color-scheme: dark) {
+  .viz-root { --surface-1:#191919; --text-primary:#efefef; --text-secondary:#9c9c9c;
+              --grid:#333333; --ref:#7a7a7a; --series-1:#338ced; } }
+text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill: var(--text-primary); }
+.title { font-size: 17px; font-weight: 600; }
+.sec { fill: var(--text-secondary); font-size: 12px; }
+.lbl { font-size: 13px; }
+.val { font-size: 13px; font-weight: 600; }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.bar { fill: var(--series-1); }
+.ref { fill: var(--ref); }
+.range { stroke: var(--series-1); stroke-width: 2; stroke-linecap: round; opacity: .45; }
+.dot { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
+</style>
+<rect width="760" height="454" style="fill:var(--surface-1)"/>
+<text class="title" x="24" y="32">How much model time is memory-bound?</text>
+<text class="sec" x="24" y="52">Share of classified PyTorch operator time below the roofline ridge. Line: range over 6 configs; dot: median.</text>
+<line class="grid" x1="150.0" y1="76" x2="150.0" y2="384"/>
+<text class="sec" x="150.0" y="402" text-anchor="middle">0%</text>
+<line class="grid" x1="260.0" y1="76" x2="260.0" y2="384"/>
+<text class="sec" x="260.0" y="402" text-anchor="middle">20%</text>
+<line class="grid" x1="370.0" y1="76" x2="370.0" y2="384"/>
+<text class="sec" x="370.0" y="402" text-anchor="middle">40%</text>
+<line class="grid" x1="480.0" y1="76" x2="480.0" y2="384"/>
+<text class="sec" x="480.0" y="402" text-anchor="middle">60%</text>
+<line class="grid" x1="590.0" y1="76" x2="590.0" y2="384"/>
+<text class="sec" x="590.0" y="402" text-anchor="middle">80%</text>
+<line class="grid" x1="700.0" y1="76" x2="700.0" y2="384"/>
+<text class="sec" x="700.0" y="402" text-anchor="middle">100%</text>
+<text class="lbl" x="138" y="103.5" text-anchor="end">MobileNetV3-S</text>
+<line class="range" x1="595.5" y1="99.0" x2="700.0" y2="99.0"/>
+<circle class="dot" cx="628.2" cy="99.0" r="5"/>
+<text class="val" x="585.5" y="103.5" text-anchor="end">87%</text>
+<text class="lbl" x="138" y="133.5" text-anchor="end">EfficientNet-B0</text>
+<line class="range" x1="542.7" y1="129.0" x2="590.5" y2="129.0"/>
+<circle class="dot" cx="555.3" cy="129.0" r="5"/>
+<text class="val" x="600.5" y="133.5" text-anchor="start">74%</text>
+<text class="lbl" x="138" y="163.5" text-anchor="end">ResNet-18</text>
+<line class="range" x1="264.4" y1="159.0" x2="307.3" y2="159.0"/>
+<circle class="dot" cx="289.4" cy="159.0" r="5"/>
+<text class="val" x="317.3" y="163.5" text-anchor="start">25%</text>
+<text class="lbl" x="138" y="193.5" text-anchor="end">ResNet-50</text>
+<line class="range" x1="249.0" y1="189.0" x2="290.8" y2="189.0"/>
+<circle class="dot" cx="263.3" cy="189.0" r="5"/>
+<text class="val" x="300.8" y="193.5" text-anchor="start">21%</text>
+<text class="lbl" x="138" y="223.5" text-anchor="end">ConvNeXt-T</text>
+<line class="range" x1="238.6" y1="219.0" x2="295.8" y2="219.0"/>
+<circle class="dot" cx="260.3" cy="219.0" r="5"/>
+<text class="val" x="305.8" y="223.5" text-anchor="start">20%</text>
+<text class="lbl" x="138" y="253.5" text-anchor="end">GPT-2</text>
+<line class="range" x1="201.7" y1="249.0" x2="286.4" y2="249.0"/>
+<circle class="dot" cx="218.8" cy="249.0" r="5"/>
+<text class="val" x="296.4" y="253.5" text-anchor="start">12%</text>
+<text class="lbl" x="138" y="283.5" text-anchor="end">T5-small</text>
+<line class="range" x1="177.5" y1="279.0" x2="218.8" y2="279.0"/>
+<circle class="dot" cx="186.3" cy="279.0" r="5"/>
+<text class="val" x="228.8" y="283.5" text-anchor="start">7%</text>
+<text class="lbl" x="138" y="313.5" text-anchor="end">ViT-B/16</text>
+<line class="range" x1="178.6" y1="309.0" x2="208.3" y2="309.0"/>
+<circle class="dot" cx="185.2" cy="309.0" r="5"/>
+<text class="val" x="218.3" y="313.5" text-anchor="start">6%</text>
+<text class="lbl" x="138" y="343.5" text-anchor="end">BERT-base</text>
+<line class="range" x1="170.3" y1="339.0" x2="189.1" y2="339.0"/>
+<circle class="dot" cx="173.9" cy="339.0" r="5"/>
+<text class="val" x="199.1" y="343.5" text-anchor="start">4%</text>
+<text class="lbl" x="138" y="373.5" text-anchor="end">DistilBERT</text>
+<line class="range" x1="168.2" y1="369.0" x2="179.7" y2="369.0"/>
+<circle class="dot" cx="173.7" cy="369.0" r="5"/>
+<text class="val" x="189.7" y="373.5" text-anchor="start">4%</text>
+<text class="sec" x="24" y="438">Receipt: benchmarks/2026-12-16_1d46b6a5dd41_trace-corpus-60.csv. 60 traces, batch 1/4/16 x 1/4 threads, torch 2.16 CPU.</text>
+</svg>

@@ -1,3 +1,8 @@
 bin/
 *.csv
 __pycache__/
+results/
+!benchmarks/*.csv
+*.egg-info/
+.pytest_cache/
+traces/

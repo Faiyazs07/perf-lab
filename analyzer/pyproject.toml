@@ -1,0 +1,23 @@
+[project]
+name = "perftrace"
+version = "0.1.0"
+description = "Find idle gaps and memory-bound operators in PyTorch profiler traces"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+capture = ["torch>=2.1", "torchvision", "transformers"]
+
+[project.scripts]
+perftrace = "perftrace.cli:main"
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["perftrace"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

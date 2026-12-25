@@ -1,0 +1,24 @@
+# commit: d0c0f9f84628a723a22fcdad6d864e4cdd9eb618
+# subject: scripts: let record.py save runs that exit with an expected nonzero code
+# recorded: 2026-12-25T22:45:47+00:00
+# command: python3 scripts/perf_gate.py --base /tmp/perfgate/base-6b0a34c --head /tmp/perfgate/head-332dc7d --timing-rounds 0
+## Performance gate
+
+Fails when a kernel runs more than 5% more instructions than on the base commit (counted with Valgrind, deterministic).
+
+| Kernel | Base instructions | Head instructions | Change | Result |
+|---|---:|---:|---:|---|
+| naive | 236,065,318 | 236,065,318 | +0.00% | ok |
+| ikj | 405,020,304 | 405,020,304 | +0.00% | ok |
+| blocked | 236,879,042 | 236,879,042 | +0.00% | ok |
+| avx2_blocked | 27,418,902 | 27,418,902 | +0.00% | ok |
+| avx2_packed | 10,487,674 | 11,103,336 | +5.87% | **slower** |
+| avx2_packed_mt | 10,759,324 | 11,377,904 | +5.75% | **slower** |
+| 3pass | 51,922,260 | 51,922,260 | +0.00% | ok |
+| online | 49,277,988 | 49,277,988 | +0.00% | ok |
+| avx2_3pass | 2,328,178 | 2,328,178 | +0.00% | ok |
+| avx2_online | 5,810,280 | 5,810,280 | +0.00% | ok |
+| avx2_3pass_mt | 2,331,275 | 2,331,275 | +0.00% | ok |
+
+**Failed:** avx2_packed, avx2_packed_mt got more than 5% more expensive. If this is intended, say why in the pull request.
+
